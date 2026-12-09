@@ -41,7 +41,7 @@ Links skills globally (`~/.claude/skills/`), applies the permission rules of `PE
 ./platforms/claude/setup.sh --project /path/to/project
 ```
 
-Skills under `platforms/claude/skills/` are Claude-only (for example, skills that need Claude-specific tools). They are linked only by this setup; other AI agents do not use them.
+Skills under `platforms/claude/skills/` are Claude-only (e.g. `enter-worktree-on-claude-desktop`, which needs the Claude desktop app). They are linked only by this setup; other AI agents do not use them.
 
 ### 💻 OpenAI Codex
 
