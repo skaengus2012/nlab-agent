@@ -90,3 +90,4 @@ comment와 상위 issue가 없으므로 요구사항은 issue 본문에서 가�
 | 2026-12-11 | FR-10(설명 충실화)과 인수 조건, 관련 Open Question 추가 | 대화 중 사용자 요청 |
 | 2026-12-11 | 권장안 승인: FR-6, FR-8, FR-10 구체화, FR-11~FR-15와 인수 조건 추가, 기존 Open Question 5개 해결, 검증 항목 1개 추가 | 대화 중 사용자 결정 |
 | 2026-12-11 | Open Question 해결: user scope에서 비활성화한 plugin이 worktree의 설정 파일만으로 켜지는 것을 확인 (Claude Code 2.1.341) | 임시 저장소 검증 |
+| 2026-12-11 | PR #42 리뷰 반영: 수동 호출은 대상 저장소에 복사한 `nlab-agent-design-hook`을 사용 (FR-8, FR-11), `core.hooksPath`는 기본 디렉터리를 벗어날 때만 설치 거부 (FR-11), symlink인 `.claude`와 tracked 설정 파일에는 쓰지 않음 (FR-3, FR-4), ignore할 수 없으면 경고 (FR-5) | PR #42 리뷰 |

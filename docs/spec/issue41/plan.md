@@ -87,3 +87,4 @@ user scope에서 `design` plugin이 비활성화된 상태에서, `.claude/setti
 |------|--------|--------|
 | 2026-12-11 | 최초 작성. 활성화 전제를 검증해 Task 1 제외 | requirements.md, 사전 검증 |
 | 2026-12-11 | Task 2~8 구현과 검증 결과 기록, symlink 처리 추가 | 구현 |
+| 2026-12-11 | PR #42 리뷰 12건 반영. 호출 줄은 원본이 아닌 대상 저장소의 helper 복사본을 사용. `bash tests/design-hook.test.sh` 104개 통과 | PR #42 리뷰 |
