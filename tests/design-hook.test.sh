@@ -321,5 +321,20 @@ check "no hook file: --help failed" bash "$TMP/nohook/platforms/claude/setup.sh"
 r="$(new_repo nohookproj)"
 check "no hook file: --project failed" bash "$TMP/nohook/platforms/claude/setup.sh" --project "$r"
 
+# 27. core.hooksPath: only a value leading elsewhere blocks the install
+reset_fake
+for v in .git/hooks absolute; do
+    rm -rf "$TMP/samepath"; r="$(new_repo samepath)"; val="$v"; [ "$v" = absolute ] && val="$r/.git/hooks"
+    git -C "$r" config core.hooksPath "$val"; setup_hook --design-hook "$r"
+    check "hooksPath $v: not installed" test -x "$r/.git/hooks/post-checkout"
+done
+r="$(new_repo emptypath)"; git -C "$r" config core.hooksPath ""; setup_hook --design-hook "$r"
+check_not "hooksPath empty: reported as installed" grep -qF "Installed the design hook" "$TMP/out.txt"
+check "hooksPath empty: not explained" grep -qF "empty value" "$TMP/out.txt"
+r="$(new_repo globalpath)"; git config --global core.hooksPath "$TMP/global-hooks"; setup_hook --design-hook "$r"
+git config --global --unset core.hooksPath
+check "hooksPath global: origin not shown" grep -qF "$GIT_CONFIG_GLOBAL" "$TMP/out.txt"
+check "hooksPath global: scope not explained" grep -qF "every repository" "$TMP/out.txt"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

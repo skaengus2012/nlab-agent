@@ -69,13 +69,26 @@ DESIGN_HOOK="$PLATFORM_DIR/hooks/post-checkout"
 DESIGN_HELPER="nlab-agent-design-hook"
 
 copy_design_hook() {
-    local project="$1" common_dir target hooks_path
+    local project="$1" common_dir target hooks_path origin top redirected=""
     common_dir="$(cd "$project" && cd "$(git rev-parse --git-common-dir)" && pwd)"
     target="$common_dir/hooks/post-checkout"
-    hooks_path="$(git -C "$project" config --get core.hooksPath || true)"
+    mkdir -p "$common_dir/hooks"
+    # core.hooksPath matters only when it leads away from the default directory
+    if hooks_path="$(git -C "$project" config --get core.hooksPath)"; then
+        top="$(git -C "$project" rev-parse --show-toplevel 2>/dev/null || echo "$project")"
+        (cd "$top" && [ "$(git rev-parse --git-path hooks)" -ef "$common_dir/hooks" ]) || redirected=1
+        origin="$(git -C "$project" config --show-origin --get core.hooksPath | cut -f1)"
+    fi
 
-    if [ -n "$hooks_path" ]; then
-        echo "⚠️  Hook not installed: this project uses core.hooksPath ($hooks_path)."
+    if [ -n "$redirected" ] && [ -z "$hooks_path" ]; then
+        echo "⚠️  Hook not installed: core.hooksPath is set to an empty value ($origin), so git runs no hooks."
+        echo "   Remove that setting and run this again."
+        return 0
+    elif [ -n "$redirected" ]; then
+        echo "⚠️  Hook not installed: core.hooksPath is $hooks_path (set in $origin)."
+        case "$(git -C "$project" config --show-scope --get core.hooksPath 2>/dev/null)" in
+            global* | system*) echo "   That setting is not specific to this project: hooks there run in every repository using it." ;;
+        esac
         case "${hooks_path%/}" in
             .husky/_ | */.husky/_)
                 echo "   husky regenerates that directory. To enable it, add this line to .husky/post-checkout, before any exit or exec"
@@ -88,14 +101,12 @@ copy_design_hook() {
         echo "⚠️  Hook not installed: $target already exists."
         echo "   To enable it, add this line to that shell hook, before any exit or exec:"
     else
-        mkdir -p "$common_dir/hooks"
         cp "$DESIGN_HOOK" "$target"
         chmod +x "$target"
         echo "✅ Installed the design hook: $target"
         return 0
     fi
     # the line must not point into this checkout, which can move: call a copy kept in the project
-    mkdir -p "$common_dir/hooks"
     rm -f "$common_dir/hooks/$DESIGN_HELPER"
     cp "$DESIGN_HOOK" "$common_dir/hooks/$DESIGN_HELPER"
     chmod +x "$common_dir/hooks/$DESIGN_HELPER"
