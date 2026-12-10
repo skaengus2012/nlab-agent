@@ -17,6 +17,11 @@ show_help() {
     echo "  --global        Link skills globally to Claude Code (~/.claude/skills) and apply PERMISSIONS.md to ~/.claude/settings.json"
     echo "  --project       Link AGENTS.md as CLAUDE.md to a project"
     echo "  --all           Perform both global and project setup (Default)"
+    echo "  --design-hook PROJECT_PATH"
+    echo "                  Install a git post-checkout hook into PROJECT_PATH: every new worktree whose"
+    echo "                  directory name ends with _design gets the design plugin enabled."
+    echo "                  Run once per project on each machine. Not part of --all or the default."
+    echo "                  Example: ./setup.sh --design-hook ~/work/my-app"
     echo "  --help          Show this help message"
 }
 
@@ -59,6 +64,84 @@ link_project_instructions() {
     echo "✅ Linked AGENTS.md -> $abs_target_dir/CLAUDE.md"
 }
 
+# Defines design_plugin_state, design_plugin_commands, DESIGN_PLUGIN and DESIGN_MARKETPLACE
+DESIGN_HOOK="$PLATFORM_DIR/hooks/post-checkout"
+source "$DESIGN_HOOK"
+
+copy_design_hook() {
+    local project="$1" common_dir target hooks_path
+    common_dir="$(cd "$project" && cd "$(git rev-parse --git-common-dir)" && pwd)"
+    target="$common_dir/hooks/post-checkout"
+    hooks_path="$(git -C "$project" config --get core.hooksPath || true)"
+
+    if [ -n "$hooks_path" ]; then
+        echo "⚠️  Hook not installed: this project uses core.hooksPath ($hooks_path)."
+        echo "   To enable it, add this line to the post-checkout hook in that directory:"
+    # a symlink is never ours: this option only copies, and cp would write through the link
+    elif [ -L "$target" ] || { [ -e "$target" ] && ! grep -qs '^# nlab-agent:design-hook$' "$target"; }; then
+        echo "⚠️  Hook not installed: $target already exists."
+        echo "   To enable it, add this line to that hook:"
+    else
+        mkdir -p "$common_dir/hooks"
+        cp "$DESIGN_HOOK" "$target"
+        chmod +x "$target"
+        echo "✅ Installed the design hook: $target"
+        return 0
+    fi
+    echo "    \"$DESIGN_HOOK\" \"\$@\""
+}
+
+offer_design_plugin() {
+    local state=0 reply=""
+    design_plugin_state || state=$?
+    case "$state" in
+        0) return 0 ;;
+        2)
+            echo "⚠️  Could not check whether $DESIGN_PLUGIN is installed. If it is not:"
+            design_plugin_commands
+            return 0
+            ;;
+    esac
+
+    printf '%s is not installed. Install it now (user scope, kept disabled)? [y/N] ' "$DESIGN_PLUGIN"
+    read -r reply || reply=""
+    echo ""
+    case "$reply" in
+        y | Y | yes) ;;
+        *)
+            echo "Skipped. To install it later:"
+            design_plugin_commands
+            return 0
+            ;;
+    esac
+
+    # fails when the marketplace is already added, so the install decides the outcome
+    claude plugin marketplace add "$DESIGN_MARKETPLACE" || true
+    if ! claude plugin install "$DESIGN_PLUGIN" --scope user; then
+        echo "⚠️  Plugin installation failed. Run these yourself:"
+        design_plugin_commands
+    elif ! claude plugin disable "$DESIGN_PLUGIN" --scope user; then
+        echo "⚠️  $DESIGN_PLUGIN is installed but still enabled for every project. Run:"
+        echo "    claude plugin disable $DESIGN_PLUGIN --scope user"
+    else
+        echo "✅ Installed $DESIGN_PLUGIN (disabled at user scope)."
+    fi
+}
+
+install_design_hook() {
+    local project="$1"
+    if [ -z "$project" ]; then
+        echo "❌ Error: --design-hook needs a project path (see --help)" >&2
+        exit 1
+    fi
+    if ! git -C "$project" rev-parse --git-dir >/dev/null 2>&1; then
+        echo "❌ Error: not a git repository: $project" >&2
+        exit 1
+    fi
+    copy_design_hook "$project"
+    offer_design_plugin
+}
+
 # Parse Arguments
 case "$1" in
     --global)
@@ -66,6 +149,10 @@ case "$1" in
         ;;
     --project)
         link_project_instructions "${2:-.}"
+        ;;
+    --design-hook)
+        install_design_hook "${2:-}"
+        exit 0
         ;;
     --help)
         show_help

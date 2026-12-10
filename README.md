@@ -43,6 +43,31 @@ Links skills globally (`~/.claude/skills/`), applies the permission rules of `PE
 
 Skills under `platforms/claude/skills/` are Claude-only (e.g. `enter-worktree-on-claude-desktop`, which needs the Claude desktop app). They are linked only by this setup; other AI agents do not use them.
 
+#### Design plugin in `_design` worktrees (optional)
+
+Use this when some git worktrees of a project are only for design work. After a one-time setup, every new worktree whose directory name **ends with `_design`** has the `design@knowledge-work-plugins` plugin enabled from the start.
+
+```bash
+# once per project, on each machine
+./platforms/claude/setup.sh --design-hook /path/to/project
+
+# then, in that project (agents: name the worktree directory accordingly)
+git worktree add ../my-feature_design -b my-feature
+```
+
+- **What is installed**: a copy of `platforms/claude/hooks/post-checkout` in the project's git hooks. Run the command again to update it. It is not part of `--all` or the default setup.
+- **What the hook does**: writes `.claude/settings.local.json` in the new worktree and, unless git already ignores it, adds it to `.git/info/exclude`. An existing settings file is left as is. No committed file changes.
+- **Name rule**: only the directory name counts, not the branch. `feature_design` works; `feature_design_v2` and `feature-design` do not.
+- **Not covered**: worktrees that already exist, new clones, and `git worktree add --no-checkout`.
+- **Plugin not installed**: setup asks whether to install it (and keeps it disabled at user scope); the hook only prints the commands, which are:
+  ```bash
+  claude plugin marketplace add anthropics/knowledge-work-plugins
+  claude plugin install design@knowledge-work-plugins --scope user
+  claude plugin disable design@knowledge-work-plugins --scope user
+  ```
+- **Existing hooks**: a `post-checkout` hook of your own, or `core.hooksPath` (e.g. husky), is left untouched. Setup prints the line to add to your hook instead.
+- **Remove**: delete the `post-checkout` file from the project's `.git/hooks/`. Settings files already written stay in their worktrees.
+
 ### 💻 OpenAI Codex
 
 Links skills globally (`~/.codex/skills/`), writes the permission rules of `PERMISSIONS.md` to `~/.codex/rules/nlab-agent.rules`, and creates `CODEX.md` in the target project:

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# nlab-agent:design-hook
+# Enables the Claude Code design plugin in every new git worktree whose directory name ends with `_design`.
+# Install: platforms/claude/setup.sh --design-hook <PROJECT_PATH> (copies this file; run again to update).
+# setup.sh also sources this file for the plugin functions, so keep everything inside functions.
+# It must never make `git worktree add` or `git checkout` fail.
+
+DESIGN_PLUGIN="design@knowledge-work-plugins"
+DESIGN_MARKETPLACE="anthropics/knowledge-work-plugins"
+DESIGN_SETTINGS=".claude/settings.local.json"
+
+# 0: installed at user scope, 1: not installed, 2: could not check
+design_plugin_state() {
+    local json
+    command -v claude >/dev/null 2>&1 || return 2
+    json="$(claude plugin list --json 2>/dev/null </dev/null)" || return 2
+    printf '%s' "$json" | python3 -c '
+import json, sys
+try:
+    plugins = json.load(sys.stdin)
+    found = any(p["id"] == sys.argv[1] and p["scope"] == "user" for p in plugins)
+except Exception:
+    sys.exit(2)
+sys.exit(0 if found else 1)
+' "$DESIGN_PLUGIN" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
+}
+
+design_plugin_commands() {
+    echo "    claude plugin marketplace add $DESIGN_MARKETPLACE"
+    echo "    claude plugin install $DESIGN_PLUGIN --scope user"
+    echo "    claude plugin disable $DESIGN_PLUGIN --scope user"
+}
+
+design_write_settings() {
+    local exclude
+    [ -e "$DESIGN_SETTINGS" ] || [ -L "$DESIGN_SETTINGS" ] && return 0
+
+    mkdir -p "$(dirname "$DESIGN_SETTINGS")" || return 1
+    printf '{\n  "enabledPlugins": {\n    "%s": true\n  }\n}\n' "$DESIGN_PLUGIN" > "$DESIGN_SETTINGS" || return 1
+    echo "nlab-agent: enabled $DESIGN_PLUGIN in $PWD/$DESIGN_SETTINGS"
+
+    git check-ignore -q "$DESIGN_SETTINGS" && return 0
+    exclude="$(git rev-parse --git-common-dir)/info/exclude"
+    mkdir -p "$(dirname "$exclude")" || return 1
+    # do not glue the entry to a last line that has no newline
+    [ -s "$exclude" ] && [ -n "$(tail -c1 "$exclude")" ] && echo >> "$exclude"
+    echo "/$DESIGN_SETTINGS" >> "$exclude"
+}
+
+design_hook_main() {
+    local previous_head="$1" top
+    # `git worktree add` passes an all-zero previous HEAD; ordinary checkouts do not
+    case "$previous_head" in
+        '' | *[!0]*) return 0 ;;
+    esac
+    top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+    case "$(basename "$top")" in
+        *_design) ;;
+        *) return 0 ;;
+    esac
+    cd "$top" || return 0
+
+    if ! design_write_settings; then
+        echo "nlab-agent: could not set up $DESIGN_SETTINGS in $top" >&2
+        return 0
+    fi
+
+    # git exports these to hooks; claude must not inherit them
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+    design_plugin_state
+    case $? in
+        1) echo "nlab-agent: $DESIGN_PLUGIN is not installed on this machine. To install it:" ;;
+        2) echo "nlab-agent: could not check whether $DESIGN_PLUGIN is installed. If it is not:" ;;
+        *) return 0 ;;
+    esac
+    design_plugin_commands
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    design_hook_main "$@"
+    exit 0
+fi

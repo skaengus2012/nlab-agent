@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+# Tests platforms/claude/hooks/post-checkout and `platforms/claude/setup.sh --design-hook`.
+# Uses temporary directories and a fake `claude`; the real settings and plugins are never touched.
+# Usage: bash tests/design-hook.test.sh
+set -u
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+HOOK="$REPO_ROOT/platforms/claude/hooks/post-checkout"
+TMP="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'rm -rf "$TMP"' EXIT
+
+mkdir -p "$TMP/home" "$TMP/bin"
+export HOME="$TMP/home" GIT_CONFIG_GLOBAL="$TMP/gitconfig" GIT_CONFIG_NOSYSTEM=1
+export XDG_CONFIG_HOME="$TMP/home/.config"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+: > "$GIT_CONFIG_GLOBAL"
+
+# Fake claude: logs every call, answers `plugin list --json` from $FAKE_PLUGINS,
+# and fails the subcommand named in $FAKE_FAIL (e.g. "install").
+cat > "$TMP/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+echo "$* | GIT_DIR=${GIT_DIR:-unset}" >> "$FAKE_LOG"
+case "$*" in
+    "plugin list --json") cat "$FAKE_PLUGINS" ;;
+    *) case " $* " in *" ${FAKE_FAIL:-none} "*) exit 1 ;; esac ;;
+esac
+EOF
+chmod +x "$TMP/bin/claude"
+
+WITH_CLAUDE="$TMP/bin:/usr/bin:/bin"
+WITHOUT_CLAUDE="/usr/bin:/bin"
+export PATH="$WITH_CLAUDE"
+export FAKE_LOG="$TMP/claude.log" FAKE_PLUGINS="$TMP/plugins.json"
+
+INSTALLED='[{"id":"design@knowledge-work-plugins","scope":"user","enabled":false}]'
+LOCAL_ONLY='[{"id":"design@knowledge-work-plugins","scope":"local","enabled":false}]'
+SETTINGS=".claude/settings.local.json"
+INSTALL_CMD="claude plugin install design@knowledge-work-plugins --scope user"
+
+pass=0
+fail=0
+ok()  { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $1"; }
+check() { if "${@:2}" >/dev/null 2>&1; then ok; else bad "$1"; fi; }
+check_not() { if "${@:2}" >/dev/null 2>&1; then bad "$1"; else ok; fi; }
+
+reset_fake() { : > "$FAKE_LOG"; printf '%s\n' "$INSTALLED" > "$FAKE_PLUGINS"; unset FAKE_FAIL; }
+
+# new_repo <name>: a repository with one commit; prints its path
+new_repo() {
+    local d="$TMP/$1/project"
+    mkdir -p "$d"
+    git -C "$d" init -q
+    git -C "$d" commit -q --allow-empty -m init
+    echo "$d"
+}
+
+# hooked_repo <name>: new_repo with the hook installed by hand
+hooked_repo() {
+    local d; d="$(new_repo "$1")"
+    cp "$HOOK" "$d/.git/hooks/post-checkout" 2>/dev/null
+    chmod +x "$d/.git/hooks/post-checkout" 2>/dev/null
+    echo "$d"
+}
+
+# add_worktree <repo> <dir name>: output goes to $TMP/out.txt
+add_worktree() { git -C "$1" worktree add -q "../$2" -b "b-$2" >"$TMP/out.txt" 2>&1; }
+
+check "hook file is missing or not executable" test -x "$HOOK"
+
+# 1. a new _design worktree gets the settings file, excluded from git
+reset_fake
+r="$(hooked_repo basic)"; add_worktree "$r" feat_design; wt="$r/../feat_design"
+check "design: settings file was not written" python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == {"enabledPlugins":{"design@knowledge-work-plugins":True}}' "$wt/$SETTINGS"
+check "design: settings file is not ignored" git -C "$wt" check-ignore -q "$SETTINGS"
+check "design: worktree is not clean" test -z "$(git -C "$wt" status --porcelain)"
+check_not "design: install commands printed although installed" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
+check "design: claude inherited GIT_DIR" grep -qF "plugin list --json | GIT_DIR=unset" "$FAKE_LOG"
+
+# 2. a second _design worktree does not duplicate the exclude entry
+add_worktree "$r" other_design
+check "exclude: entry is duplicated" test "$(grep -c 'settings.local.json' "$r/.git/info/exclude")" = 1
+
+# 3. other directory names get nothing
+reset_fake
+r="$(hooked_repo names)"
+for n in plain feat_design_v2 feat-design; do
+    add_worktree "$r" "$n"
+    check_not "name $n: settings file was written" test -e "$r/../$n/$SETTINGS"
+done
+check_not "names: claude was called" test -s "$FAKE_LOG"
+
+# 4. switching branches in an existing _design worktree does nothing
+reset_fake
+r="$(new_repo switch)"; add_worktree "$r" old_design; wt="$r/../old_design"
+cp "$HOOK" "$r/.git/hooks/post-checkout" 2>/dev/null; chmod +x "$r/.git/hooks/post-checkout" 2>/dev/null
+git -C "$wt" switch -q -c another >/dev/null 2>&1
+check_not "switch: settings file was written" test -e "$wt/$SETTINGS"
+
+# 5. an existing (committed) settings file is not overwritten
+reset_fake
+r="$(hooked_repo keep)"
+mkdir -p "$r/.claude"; echo '{"mine":1}' > "$r/$SETTINGS"
+git -C "$r" add -f "$SETTINGS"; git -C "$r" commit -q -m settings
+add_worktree "$r" keep_design
+check "keep: settings file was changed" test "$(cat "$r/../keep_design/$SETTINGS")" = '{"mine":1}'
+
+# 6. an already ignored file leaves info/exclude alone; a file without a final newline is not corrupted
+reset_fake
+r="$(hooked_repo ignored)"
+printf '**/%s\n' "$SETTINGS" > "$TMP/globalignore"
+git -C "$r" config core.excludesFile "$TMP/globalignore"
+add_worktree "$r" a_design
+check_not "ignored: exclude was modified" grep -q 'settings.local.json' "$r/.git/info/exclude"
+r="$(hooked_repo newline)"; printf 'keepme' > "$r/.git/info/exclude"
+add_worktree "$r" a_design
+check "newline: existing entry was corrupted" grep -qx 'keepme' "$r/.git/info/exclude"
+
+# 7. plugin missing, or installed only at local scope: commands are printed, settings still written
+for state in '[]' "$LOCAL_ONLY"; do
+    reset_fake; printf '%s\n' "$state" > "$FAKE_PLUGINS"
+    rm -rf "$TMP/missing"; r="$(hooked_repo missing)"; add_worktree "$r" m_design
+    check "missing $state: no install command" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
+    check "missing $state: no disable command" grep -qF "claude plugin disable design@knowledge-work-plugins --scope user" "$TMP/out.txt"
+    check "missing $state: no settings file" test -f "$r/../m_design/$SETTINGS"
+    check_not "missing $state: hook ran an install" grep -q 'plugin install' "$FAKE_LOG"
+done
+
+# 8. no claude CLI, or unreadable output: worktree add still succeeds
+reset_fake
+r="$(hooked_repo noclaude)"
+PATH="$WITHOUT_CLAUDE" git -C "$r" worktree add -q ../n_design -b n >"$TMP/out.txt" 2>&1
+[ "$?" = 0 ] && ok || bad "no claude: worktree add failed"
+check "no claude: no settings file" test -f "$r/../n_design/$SETTINGS"
+check "no claude: no guidance" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
+reset_fake; echo 'not json' > "$FAKE_PLUGINS"
+r="$(hooked_repo garbage)"
+git -C "$r" worktree add -q ../g_design -b g >"$TMP/out.txt" 2>&1
+[ "$?" = 0 ] && ok || bad "bad output: worktree add failed"
+check "bad output: not reported as unchecked" grep -qi "could not check" "$TMP/out.txt"
+
+# ---- setup.sh --design-hook ----
+SETUP="$REPO_ROOT/platforms/claude/setup.sh"
+# setup_hook <args...>: no input unless piped by the caller; output in $TMP/out.txt, status in $rc
+setup_hook() { bash "$SETUP" "$@" >"$TMP/out.txt" 2>&1 </dev/null; rc=$?; }
+answer() { printf '%s\n' "$1" | bash "$SETUP" --design-hook "$2" >"$TMP/out.txt" 2>&1; rc=$?; }
+
+# 9. fresh install: copied, executable, works, and a rerun updates our own hook
+reset_fake
+r="$(new_repo fresh)"; h="$r/.git/hooks/post-checkout"
+setup_hook --design-hook "$r"
+check "install: exited non-zero" test "$rc" = 0
+check "install: hook differs from the source" cmp -s "$HOOK" "$h"
+check "install: hook is not executable" test -x "$h"
+check_not "install: hook is a symlink" test -L "$h"
+check_not "install: CLAUDE.md was linked" test -e "$r/CLAUDE.md"
+add_worktree "$r" x_design
+check "install: installed hook did not run" test -f "$r/../x_design/$SETTINGS"
+echo '# stale' >> "$h"
+setup_hook --design-hook "$r"
+check "rerun: own hook was not updated" cmp -s "$HOOK" "$h"
+
+# 10. relative path and a linked worktree as the target both install into the shared hooks
+reset_fake
+r="$(new_repo relative)"; (cd "$r/.." && setup_hook --design-hook project)
+check "relative path: not installed" test -x "$r/.git/hooks/post-checkout"
+r="$(new_repo linked)"; git -C "$r" worktree add -q ../side -b side
+setup_hook --design-hook "$r/../side"
+check "worktree target: not installed in the common hooks" test -x "$r/.git/hooks/post-checkout"
+
+# 11. someone else's hook (file or dangling symlink) is kept, and the manual call is shown
+reset_fake
+r="$(new_repo foreign)"; h="$r/.git/hooks/post-checkout"
+printf '#!/bin/sh\necho mine\n' > "$h"; cp "$h" "$TMP/mine"
+setup_hook --design-hook "$r"
+check "foreign: exited non-zero" test "$rc" = 0
+check "foreign: hook was changed" cmp -s "$h" "$TMP/mine"
+check "foreign: no manual call line" grep -qF "\"$HOOK\" \"\$@\"" "$TMP/out.txt"
+rm "$h"; ln -s "$TMP/nowhere" "$h"
+setup_hook --design-hook "$r"
+check "symlink: link was replaced" test "$(readlink "$h")" = "$TMP/nowhere"
+check_not "symlink: wrote through the link" test -e "$TMP/nowhere"
+rm "$h"; ln -s "$HOOK" "$h"
+setup_hook --design-hook "$r"
+check "symlink to our source: setup failed" test "$rc" = 0
+check "symlink to our source: link was replaced" test "$(readlink "$h")" = "$HOOK"
+
+# 12. core.hooksPath: nothing is installed
+reset_fake
+r="$(new_repo hookspath)"; git -C "$r" config core.hooksPath .husky
+setup_hook --design-hook "$r"
+check "hooksPath: exited non-zero" test "$rc" = 0
+check_not "hooksPath: installed in .git/hooks" test -e "$r/.git/hooks/post-checkout"
+check_not "hooksPath: installed in hooksPath" test -e "$r/.husky/post-checkout"
+check "hooksPath: not mentioned" grep -qF "core.hooksPath" "$TMP/out.txt"
+check "hooksPath: no manual call line" grep -qF "\"$HOOK\" \"\$@\"" "$TMP/out.txt"
+
+# 13. bad arguments fail
+setup_hook --design-hook
+check "missing path: exited 0" test "$rc" != 0
+mkdir -p "$TMP/notgit"; setup_hook --design-hook "$TMP/notgit"
+check "not a repository: exited 0" test "$rc" != 0
+setup_hook --design-hook "$TMP/no-such-dir"
+check "no such directory: exited 0" test "$rc" != 0
+
+# 14. --all and the bare path form do not install the hook
+reset_fake
+for flag in --all ""; do
+    rm -rf "$TMP/nodefault"; r="$(new_repo nodefault)"
+    setup_hook $flag "$r"
+    check_not "setup $flag: installed the hook" test -e "$r/.git/hooks/post-checkout"
+done
+check "help: no --design-hook" bash -c "bash '$SETUP' --help | grep -qF -- '--design-hook'"
+
+# 15. plugin already installed: no question, no install
+reset_fake
+r="$(new_repo q1)"; answer y "$r"
+check_not "installed: asked anyway" grep -qF "[y/N]" "$TMP/out.txt"
+check_not "installed: ran an install" grep -q 'plugin install' "$FAKE_LOG"
+
+# 16. missing plugin: y installs then disables at user scope; N and no input do nothing
+reset_fake; echo '[]' > "$FAKE_PLUGINS"
+r="$(new_repo q2)"; answer y "$r"
+check "yes: not asked" grep -qF "[y/N]" "$TMP/out.txt"
+check "yes: marketplace, install, disable not run in order" test "$(grep -v '^plugin list' "$FAKE_LOG" | sed 's/ |.*//' | tr '\n' ';')" = "plugin marketplace add anthropics/knowledge-work-plugins;plugin install design@knowledge-work-plugins --scope user;plugin disable design@knowledge-work-plugins --scope user;"
+for reply in n ""; do
+    reset_fake; echo '[]' > "$FAKE_PLUGINS"; answer "$reply" "$r"
+    check_not "reply '$reply': installed" grep -q 'plugin install' "$FAKE_LOG"
+    check "reply '$reply': no commands shown" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
+done
+reset_fake; echo '[]' > "$FAKE_PLUGINS"; setup_hook --design-hook "$r"
+check "no input: exited non-zero" test "$rc" = 0
+check_not "no input: installed" grep -q 'plugin install' "$FAKE_LOG"
+
+# 17. failures keep the hook installed and are reported
+reset_fake; echo '[]' > "$FAKE_PLUGINS"; export FAKE_FAIL=install
+r="$(new_repo q3)"; answer y "$r"
+check "install failure: exited non-zero" test "$rc" = 0
+check "install failure: hook missing" test -x "$r/.git/hooks/post-checkout"
+check "install failure: not reported" grep -qi "installation failed" "$TMP/out.txt"
+check_not "install failure: disable was run" grep -q 'plugin disable' "$FAKE_LOG"
+reset_fake; echo '[]' > "$FAKE_PLUGINS"; export FAKE_FAIL=disable; answer y "$r"
+check "disable failure: not reported" grep -qi "still enabled" "$TMP/out.txt"
+reset_fake; echo '[]' > "$FAKE_PLUGINS"; export FAKE_FAIL=marketplace; answer y "$r"
+check "marketplace already added: install skipped" grep -q 'plugin install' "$FAKE_LOG"
+
+# 18. no claude CLI: installs the hook, asks nothing, shows the commands
+reset_fake
+r="$(new_repo q4)"; PATH="$WITHOUT_CLAUDE" setup_hook --design-hook "$r"
+check "no claude: hook missing" test -x "$r/.git/hooks/post-checkout"
+check_not "no claude: asked" grep -qF "[y/N]" "$TMP/out.txt"
+check "no claude: no commands shown" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
+
+echo "passed: $pass, failed: $fail"
+[ "$fail" -eq 0 ]
