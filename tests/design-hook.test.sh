@@ -336,5 +336,14 @@ git config --global --unset core.hooksPath
 check "hooksPath global: origin not shown" grep -qF "$GIT_CONFIG_GLOBAL" "$TMP/out.txt"
 check "hooksPath global: scope not explained" grep -qF "every repository" "$TMP/out.txt"
 
+# 28. a negation rule in .gitignore: warned, and the exclude entry is not repeated
+reset_fake
+r="$(hooked_repo negate)"; printf '!.claude/settings*.json\n' > "$r/.gitignore"
+git -C "$r" add .gitignore; git -C "$r" commit -q -m negate
+add_worktree "$r" a_design
+check "negation: no warning" grep -qF "does not ignore" "$TMP/out.txt"
+add_worktree "$r" b_design
+check "negation: entry is duplicated" test "$(grep -c 'settings.local.json' "$r/.git/info/exclude")" = 1
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

@@ -56,7 +56,7 @@ git worktree add ../my-feature_design -b my-feature
 ```
 
 - **What is installed**: a copy of `platforms/claude/hooks/post-checkout` in the project's git hooks. Run the command again to update it. It is not part of `--all` or the default setup.
-- **What the hook does**: writes `.claude/settings.local.json` in the new worktree and, unless git already ignores it, adds it to `.git/info/exclude`. An existing settings file is left as is, and nothing is written when `.claude` is a symlink. No committed file changes.
+- **What the hook does**: writes `.claude/settings.local.json` in the new worktree and, unless git already ignores it, adds it to `.git/info/exclude` (it warns if a `.gitignore` negation rule overrides that). An existing settings file is left as is, and nothing is written when `.claude` is a symlink. No committed file changes.
 - **Name rule**: only the directory name counts, not the branch. `feature_design` works; `feature_design_v2` and `feature-design` do not.
 - **Not covered**: worktrees that already exist, new clones, and `git worktree add --no-checkout`.
 - **Plugin not installed**: setup asks whether to install it (and keeps it disabled at user scope); the hook only prints the commands, which are:

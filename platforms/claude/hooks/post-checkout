@@ -52,9 +52,14 @@ design_write_settings() {
     git check-ignore -q "$DESIGN_SETTINGS" && return 0
     exclude="$(git rev-parse --git-common-dir)/info/exclude"
     mkdir -p "$(dirname "$exclude")" || return 1
-    # do not glue the entry to a last line that has no newline
-    [ -s "$exclude" ] && [ -n "$(tail -c1 "$exclude")" ] && echo >> "$exclude"
-    echo "/$DESIGN_SETTINGS" >> "$exclude"
+    if ! grep -qxF "/$DESIGN_SETTINGS" "$exclude" 2>/dev/null; then
+        # do not glue the entry to a last line that has no newline
+        [ -s "$exclude" ] && [ -n "$(tail -c1 "$exclude")" ] && echo >> "$exclude"
+        echo "/$DESIGN_SETTINGS" >> "$exclude" || return 1
+    fi
+    # a negation rule in .gitignore wins over info/exclude
+    git check-ignore -q "$DESIGN_SETTINGS" ||
+        echo "nlab-agent: git does not ignore $DESIGN_SETTINGS here (a .gitignore rule overrides the exclude); do not commit it" >&2
 }
 
 design_hook_main() {
