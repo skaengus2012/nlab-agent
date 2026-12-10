@@ -89,13 +89,7 @@ copy_design_hook() {
         case "$(git -C "$project" config --show-scope --get core.hooksPath 2>/dev/null)" in
             global* | system*) echo "   That setting is not specific to this project: hooks there run in every repository using it." ;;
         esac
-        case "${hooks_path%/}" in
-            .husky/_ | */.husky/_)
-                echo "   husky regenerates that directory. To enable it, add this line to .husky/post-checkout, before any exit or exec"
-                echo "   (usually a committed file; the line does nothing where the hook was not set up):"
-                ;;
-            *) echo "   To enable it, add this line to the post-checkout shell hook there, before any exit or exec:" ;;
-        esac
+        echo "   To enable it, add this line to the post-checkout shell hook you maintain for this project, before any exit or exec:"
     # a symlink is never ours: this option only copies, and cp would write through the link
     elif [ -L "$target" ] || { [ -e "$target" ] && ! grep -qs '^# nlab-agent:design-hook$' "$target"; }; then
         echo "⚠️  Hook not installed: $target already exists."
