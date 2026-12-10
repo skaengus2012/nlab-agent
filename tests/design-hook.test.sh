@@ -12,6 +12,7 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/home" "$TMP/bin"
 export HOME="$TMP/home" GIT_CONFIG_GLOBAL="$TMP/gitconfig" GIT_CONFIG_NOSYSTEM=1
 export XDG_CONFIG_HOME="$TMP/home/.config"
+unset CLAUDE_HOME # setup.sh would write to it instead of the temporary HOME
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 : > "$GIT_CONFIG_GLOBAL"
 
