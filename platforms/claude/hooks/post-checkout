@@ -44,6 +44,8 @@ design_write_settings() {
         return 0
     fi
     [ -e "$DESIGN_SETTINGS" ] || [ -L "$DESIGN_SETTINGS" ] && return 0
+    # a committed file left out by sparse checkout is absent from disk but still the project's
+    git ls-files --error-unmatch "$DESIGN_SETTINGS" >/dev/null 2>&1 && return 0
 
     mkdir -p "$(dirname "$DESIGN_SETTINGS")" || return 1
     printf '{\n  "enabledPlugins": {\n    "%s": true\n  }\n}\n' "$DESIGN_PLUGIN" > "$DESIGN_SETTINGS" || return 1

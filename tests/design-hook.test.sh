@@ -345,5 +345,13 @@ check "negation: no warning" grep -qF "does not ignore" "$TMP/out.txt"
 add_worktree "$r" b_design
 check "negation: entry is duplicated" test "$(grep -c 'settings.local.json' "$r/.git/info/exclude")" = 1
 
+# 29. sparse checkout: a committed settings file outside the cone is not recreated
+reset_fake
+r="$(hooked_repo sparse)"; mkdir -p "$r/.claude" "$r/src"; echo '{"mine":1}' > "$r/$SETTINGS"; echo x > "$r/src/f"
+git -C "$r" add -f "$SETTINGS" src; git -C "$r" commit -q -m sparse; git -C "$r" sparse-checkout set src
+add_worktree "$r" s_design
+check_not "sparse: settings file was written" test -e "$r/../s_design/$SETTINGS"
+check "sparse: worktree is not clean" test -z "$(git -C "$r/../s_design" status --porcelain)"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
