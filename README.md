@@ -59,7 +59,7 @@ git worktree add ../my-feature_design -b my-feature
 - **What the hook does**: writes `.claude/settings.local.json` in the new worktree and, unless git already ignores it, adds it to `.git/info/exclude` (it warns if a `.gitignore` negation rule overrides that). An existing settings file is left as is, and nothing is written when `.claude` is a symlink. No committed file changes.
 - **Name rule**: only the directory name counts, not the branch. `feature_design` works; `feature_design_v2` and `feature-design` do not.
 - **Not covered**: worktrees that already exist, new clones, and `git worktree add --no-checkout`.
-- **Plugin not installed**: setup asks whether to install it (and keeps it disabled at user scope); the hook only prints the commands, which are:
+- **Plugin not installed**: the hook prints the commands to install it and keep it disabled at user scope:
   ```bash
   claude plugin marketplace add anthropics/knowledge-work-plugins
   claude plugin install design@knowledge-work-plugins --scope user

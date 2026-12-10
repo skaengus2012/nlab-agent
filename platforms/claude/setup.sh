@@ -113,43 +113,6 @@ copy_design_hook() {
     echo "    h=\"\$(git rev-parse --git-common-dir)/hooks/$DESIGN_HELPER\"; [ ! -x \"\$h\" ] || \"\$h\" \"\$@\""
 }
 
-offer_design_plugin() {
-    local state=0 reply=""
-    design_plugin_state || state=$?
-    case "$state" in
-        0) return 0 ;;
-        2)
-            echo "⚠️  Could not check whether $DESIGN_PLUGIN is installed. If it is not:"
-            design_plugin_commands
-            return 0
-            ;;
-    esac
-
-    printf '%s is not installed. Install it now (user scope, kept disabled)? [y/N] ' "$DESIGN_PLUGIN"
-    read -r reply || reply=""
-    echo ""
-    case "$reply" in
-        y | Y | yes) ;;
-        *)
-            echo "Skipped. To install it later:"
-            design_plugin_commands
-            return 0
-            ;;
-    esac
-
-    # fails when the marketplace is already added, so the install decides the outcome
-    claude plugin marketplace add "$DESIGN_MARKETPLACE" || true
-    if ! claude plugin install "$DESIGN_PLUGIN" --scope user; then
-        echo "⚠️  Plugin installation failed. Run these yourself:"
-        design_plugin_commands
-    elif ! claude plugin disable "$DESIGN_PLUGIN" --scope user; then
-        echo "⚠️  $DESIGN_PLUGIN is installed but still enabled for every project. Run:"
-        echo "    claude plugin disable $DESIGN_PLUGIN --scope user"
-    else
-        echo "✅ Installed $DESIGN_PLUGIN (disabled at user scope)."
-    fi
-}
-
 install_design_hook() {
     local project="$1"
     if [ -z "$project" ]; then
@@ -160,11 +123,7 @@ install_design_hook() {
         echo "❌ Error: not a git repository: $project" >&2
         exit 1
     fi
-    # Defines design_plugin_state, design_plugin_commands, DESIGN_PLUGIN and DESIGN_MARKETPLACE.
-    # Sourced only here, so the other options work without the hook file.
-    source "$DESIGN_HOOK"
     copy_design_hook "$project"
-    offer_design_plugin
 }
 
 # Parse Arguments

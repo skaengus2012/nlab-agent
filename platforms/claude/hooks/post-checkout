@@ -3,7 +3,6 @@
 # Enables the Claude Code design plugin in every new git worktree whose directory name ends with `_design`.
 # Install: platforms/claude/setup.sh --design-hook <PROJECT_PATH> (copies this file; run again to update).
 # Do not edit an installed copy: setup.sh overwrites it.
-# setup.sh also sources this file for the plugin functions, so keep everything inside functions.
 # It must never make `git worktree add` or `git checkout` fail.
 
 DESIGN_PLUGIN="design@knowledge-work-plugins"
@@ -94,7 +93,5 @@ design_hook_main() {
     design_plugin_commands
 }
 
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-    design_hook_main "$@"
-    exit 0
-fi
+design_hook_main "$@"
+exit 0

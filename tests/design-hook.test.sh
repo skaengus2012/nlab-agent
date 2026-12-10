@@ -16,14 +16,12 @@ unset CLAUDE_HOME # setup.sh would write to it instead of the temporary HOME
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 : > "$GIT_CONFIG_GLOBAL"
 
-# Fake claude: logs every call, answers `plugin list --json` from $FAKE_PLUGINS,
-# and fails the subcommand named in $FAKE_FAIL (e.g. "install").
+# Fake claude: logs every call and answers `plugin list --json` from $FAKE_PLUGINS.
 cat > "$TMP/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 echo "$* | GIT_DIR=${GIT_DIR:-unset}" >> "$FAKE_LOG"
 case "$*" in
     "plugin list --json") cat "$FAKE_PLUGINS" ;;
-    *) case " $* " in *" ${FAKE_FAIL:-none} "*) exit 1 ;; esac ;;
 esac
 EOF
 chmod +x "$TMP/bin/claude"
@@ -45,7 +43,7 @@ bad() { fail=$((fail + 1)); echo "FAIL: $1"; }
 check() { if "${@:2}" >/dev/null 2>&1; then ok; else bad "$1"; fi; }
 check_not() { if "${@:2}" >/dev/null 2>&1; then bad "$1"; else ok; fi; }
 
-reset_fake() { : > "$FAKE_LOG"; printf '%s\n' "$INSTALLED" > "$FAKE_PLUGINS"; unset FAKE_FAIL; }
+reset_fake() { : > "$FAKE_LOG"; printf '%s\n' "$INSTALLED" > "$FAKE_PLUGINS"; }
 
 # new_repo <name>: a repository with one commit; prints its path
 new_repo() {
@@ -142,9 +140,8 @@ check "bad output: not reported as unchecked" grep -qi "could not check" "$TMP/o
 
 # ---- setup.sh --design-hook ----
 SETUP="$REPO_ROOT/platforms/claude/setup.sh"
-# setup_hook <args...>: no input unless piped by the caller; output in $TMP/out.txt, status in $rc
+# setup_hook <args...>: output in $TMP/out.txt, status in $rc
 setup_hook() { bash "$SETUP" "$@" >"$TMP/out.txt" 2>&1 </dev/null; rc=$?; }
-answer() { printf '%s\n' "$1" | bash "$SETUP" --design-hook "$2" >"$TMP/out.txt" 2>&1; rc=$?; }
 
 CALL_LINE='h="$(git rev-parse --git-common-dir)/hooks/nlab-agent-design-hook"; [ ! -x "$h" ] || "$h" "$@"'
 
@@ -216,45 +213,6 @@ for flag in --all ""; do
 done
 check "help: no --design-hook" bash -c "bash '$SETUP' --help | grep -qF -- '--design-hook'"
 
-# 15. plugin already installed: no question, no install
-reset_fake
-r="$(new_repo q1)"; answer y "$r"
-check_not "installed: asked anyway" grep -qF "[y/N]" "$TMP/out.txt"
-check_not "installed: ran an install" grep -q 'plugin install' "$FAKE_LOG"
-
-# 16. missing plugin: y installs then disables at user scope; N and no input do nothing
-reset_fake; echo '[]' > "$FAKE_PLUGINS"
-r="$(new_repo q2)"; answer y "$r"
-check "yes: not asked" grep -qF "[y/N]" "$TMP/out.txt"
-check "yes: marketplace, install, disable not run in order" test "$(grep -v '^plugin list' "$FAKE_LOG" | sed 's/ |.*//' | tr '\n' ';')" = "plugin marketplace add anthropics/knowledge-work-plugins;plugin install design@knowledge-work-plugins --scope user;plugin disable design@knowledge-work-plugins --scope user;"
-for reply in n ""; do
-    reset_fake; echo '[]' > "$FAKE_PLUGINS"; answer "$reply" "$r"
-    check_not "reply '$reply': installed" grep -q 'plugin install' "$FAKE_LOG"
-    check "reply '$reply': no commands shown" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
-done
-reset_fake; echo '[]' > "$FAKE_PLUGINS"; setup_hook --design-hook "$r"
-check "no input: exited non-zero" test "$rc" = 0
-check_not "no input: installed" grep -q 'plugin install' "$FAKE_LOG"
-
-# 17. failures keep the hook installed and are reported
-reset_fake; echo '[]' > "$FAKE_PLUGINS"; export FAKE_FAIL=install
-r="$(new_repo q3)"; answer y "$r"
-check "install failure: exited non-zero" test "$rc" = 0
-check "install failure: hook missing" test -x "$r/.git/hooks/post-checkout"
-check "install failure: not reported" grep -qi "installation failed" "$TMP/out.txt"
-check_not "install failure: disable was run" grep -q 'plugin disable' "$FAKE_LOG"
-reset_fake; echo '[]' > "$FAKE_PLUGINS"; export FAKE_FAIL=disable; answer y "$r"
-check "disable failure: not reported" grep -qi "still enabled" "$TMP/out.txt"
-reset_fake; echo '[]' > "$FAKE_PLUGINS"; export FAKE_FAIL=marketplace; answer y "$r"
-check "marketplace already added: install skipped" grep -q 'plugin install' "$FAKE_LOG"
-
-# 18. no claude CLI: installs the hook, asks nothing, shows the commands
-reset_fake
-r="$(new_repo q4)"; PATH="$WITHOUT_CLAUDE" setup_hook --design-hook "$r"
-check "no claude: hook missing" test -x "$r/.git/hooks/post-checkout"
-check_not "no claude: asked" grep -qF "[y/N]" "$TMP/out.txt"
-check "no claude: no commands shown" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
-
 # 19. the printed line works from an existing hook, and is harmless once the helper is gone
 reset_fake
 r="$(new_repo manual)"; h="$r/.git/hooks/post-checkout"
@@ -298,8 +256,6 @@ reset_fake
 r="$(hooked_repo blocked)"; echo x > "$r/.claude"; git -C "$r" add .claude; git -C "$r" commit -q -m file
 check "blocked: worktree add failed" add_worktree "$r" b_design
 check "blocked: not reported" grep -qF "could not set up" "$TMP/out.txt"
-(cd "$r/../b_design" && source "$HOOK" && design_hook_main $ZERO) >/dev/null 2>&1; rc=$?
-check "blocked: design_hook_main returned non-zero" test "$rc" = 0
 
 # 24. a committed dangling symlink as the settings file is not written through
 reset_fake
@@ -313,13 +269,6 @@ reset_fake
 r="$(new_repo where)"; printf '#!/bin/sh\nexit 0\n' > "$r/.git/hooks/post-checkout"
 setup_hook --design-hook "$r"
 check "foreign: position not explained" grep -qF "shell hook, before any exit or exec" "$TMP/out.txt"
-
-# 26. the other options do not need the hook file
-mkdir -p "$TMP/nohook"; cp -R "$REPO_ROOT/platforms" "$REPO_ROOT/AGENTS.md" "$TMP/nohook/"
-rm "$TMP/nohook/platforms/claude/hooks/post-checkout"
-check "no hook file: --help failed" bash "$TMP/nohook/platforms/claude/setup.sh" --help
-r="$(new_repo nohookproj)"
-check "no hook file: --project failed" bash "$TMP/nohook/platforms/claude/setup.sh" --project "$r"
 
 # 27. core.hooksPath: only a value leading elsewhere blocks the install
 reset_fake
