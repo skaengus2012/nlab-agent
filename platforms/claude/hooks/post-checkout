@@ -38,6 +38,11 @@ design_plugin_commands() {
 
 design_write_settings() {
     local exclude
+    # writing through the link would enable the plugin wherever else that directory is used
+    if [ -L "$(dirname "$DESIGN_SETTINGS")" ]; then
+        echo "nlab-agent: $PWD/.claude is a symlink, so $DESIGN_SETTINGS was not written" >&2
+        return 0
+    fi
     [ -e "$DESIGN_SETTINGS" ] || [ -L "$DESIGN_SETTINGS" ] && return 0
 
     mkdir -p "$(dirname "$DESIGN_SETTINGS")" || return 1

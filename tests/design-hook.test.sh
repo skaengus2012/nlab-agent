@@ -266,5 +266,14 @@ rm "$r/.git/hooks/nlab-agent-design-hook"
 check "manual line: worktree add failed without the helper" add_worktree "$r" gone_design
 check "manual line: switch failed without the helper" git -C "$r/../gone_design" switch -q -c again
 
+# 20. a symlinked .claude is never written through
+reset_fake
+r="$(hooked_repo symdir)"; mkdir -p "$TMP/shared"; ln -s "$TMP/shared" "$r/.claude"
+git -C "$r" add .claude; git -C "$r" commit -q -m link
+check "symlinked .claude: worktree add failed" add_worktree "$r" s_design
+check_not "symlinked .claude: wrote into the shared directory" test -e "$TMP/shared/settings.local.json"
+check_not "symlinked .claude: exclude was modified" grep -q 'settings.local.json' "$r/.git/info/exclude"
+check "symlinked .claude: no notice" grep -qF "is a symlink" "$TMP/out.txt"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
