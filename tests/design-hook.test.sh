@@ -239,11 +239,11 @@ r="$(hooked_repo blocked)"; echo x > "$r/.claude"; git -C "$r" add .claude; git 
 check "blocked: worktree add failed" add_worktree "$r" b_design
 check "blocked: not reported" grep -qF "could not set up" "$TMP/out.txt"
 
-# 18. a committed dangling symlink as the settings file is not written through
+# 18. an untracked dangling symlink as the settings file (e.g. left by the user's own hook) is not written through
 reset_fake
-r="$(hooked_repo dangling)"; mkdir -p "$r/.claude"; ln -s "$TMP/dangling-target" "$r/$SETTINGS"
-git -C "$r" add -f "$SETTINGS"; git -C "$r" commit -q -m link
-check "dangling: worktree add failed" add_worktree "$r" l_design
+r="$(new_repo dangling)"; add_worktree "$r" l_design; wt="$r/../l_design"
+mkdir -p "$wt/.claude"; ln -s "$TMP/dangling-target" "$wt/$SETTINGS"
+(cd "$wt" && "$HOOK" 0000000000000000000000000000000000000000) >/dev/null 2>&1
 check_not "dangling: wrote through the link" test -e "$TMP/dangling-target"
 
 # 19. the message says where in the hook the line has to go
