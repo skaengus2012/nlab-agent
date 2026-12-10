@@ -64,9 +64,7 @@ link_project_instructions() {
     echo "✅ Linked AGENTS.md -> $abs_target_dir/CLAUDE.md"
 }
 
-# Defines design_plugin_state, design_plugin_commands, DESIGN_PLUGIN and DESIGN_MARKETPLACE
 DESIGN_HOOK="$PLATFORM_DIR/hooks/post-checkout"
-source "$DESIGN_HOOK"
 
 DESIGN_HELPER="nlab-agent-design-hook"
 
@@ -151,6 +149,9 @@ install_design_hook() {
         echo "❌ Error: not a git repository: $project" >&2
         exit 1
     fi
+    # Defines design_plugin_state, design_plugin_commands, DESIGN_PLUGIN and DESIGN_MARKETPLACE.
+    # Sourced only here, so the other options work without the hook file.
+    source "$DESIGN_HOOK"
     copy_design_hook "$project"
     offer_design_plugin
 }

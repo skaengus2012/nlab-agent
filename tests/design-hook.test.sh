@@ -314,5 +314,12 @@ r="$(new_repo where)"; printf '#!/bin/sh\nexit 0\n' > "$r/.git/hooks/post-checko
 setup_hook --design-hook "$r"
 check "foreign: position not explained" grep -qF "shell hook, before any exit or exec" "$TMP/out.txt"
 
+# 26. the other options do not need the hook file
+mkdir -p "$TMP/nohook"; cp -R "$REPO_ROOT/platforms" "$REPO_ROOT/AGENTS.md" "$TMP/nohook/"
+rm "$TMP/nohook/platforms/claude/hooks/post-checkout"
+check "no hook file: --help failed" bash "$TMP/nohook/platforms/claude/setup.sh" --help
+r="$(new_repo nohookproj)"
+check "no hook file: --project failed" bash "$TMP/nohook/platforms/claude/setup.sh" --project "$r"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
