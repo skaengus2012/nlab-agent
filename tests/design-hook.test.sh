@@ -276,5 +276,12 @@ check_not "symlinked .claude: wrote into the shared directory" test -e "$TMP/sha
 check_not "symlinked .claude: exclude was modified" grep -q 'settings.local.json' "$r/.git/info/exclude"
 check "symlinked .claude: no notice" grep -qF "is a symlink" "$TMP/out.txt"
 
+# 21. husky: point at the file the user edits, not the generated directory
+reset_fake
+r="$(new_repo husky)"; git -C "$r" config core.hooksPath .husky/_
+setup_hook --design-hook "$r"
+check "husky: .husky/post-checkout not named" grep -qF ".husky/post-checkout" "$TMP/out.txt"
+check "husky: committed file not mentioned" grep -qF "committed" "$TMP/out.txt"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

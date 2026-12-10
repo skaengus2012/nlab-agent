@@ -65,7 +65,7 @@ git worktree add ../my-feature_design -b my-feature
   claude plugin install design@knowledge-work-plugins --scope user
   claude plugin disable design@knowledge-work-plugins --scope user
   ```
-- **Existing hooks**: a `post-checkout` hook of your own, or `core.hooksPath` (e.g. husky), is left untouched. Setup copies the hook to `.git/hooks/nlab-agent-design-hook` instead and prints a line that calls it, for you to add to your hook. The line does nothing when that file is absent.
+- **Existing hooks**: a `post-checkout` hook of your own, or `core.hooksPath` (e.g. husky), is left untouched. Setup copies the hook to `.git/hooks/nlab-agent-design-hook` instead and prints a line that calls it, for you to add to your hook (for husky, `.husky/post-checkout`, which is usually committed). The line does nothing when that file is absent.
 - **Remove**: delete the `post-checkout` file from the project's `.git/hooks/`. Settings files already written stay in their worktrees.
 
 ### 💻 OpenAI Codex
