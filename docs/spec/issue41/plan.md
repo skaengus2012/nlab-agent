@@ -64,7 +64,7 @@
 - 자동: `bash tests/design-hook.test.sh`, `bash tests/permissions-apply.test.sh`. 테스트는 임시 `HOME`을 사용해 실제 설정을 바꾸지 않는다.
 - 수동: Task 8. 실제 프로젝트 설치는 사용자가 요청할 때 실행한다.
 - 리뷰: 완료 후 `requesting-code-review`.
-- 실행하지 않는 것: 실제 plugin의 설치와 삭제. 설치 흐름은 가짜 `claude`로만 검증한다.
+- 실행하지 않는 것: 실제 plugin의 설치와 삭제.
 
 ### 사전 검증 (2026-12-11, Claude Code 2.1.341, macOS, 임시 저장소)
 user scope에서 `design` plugin이 비활성화된 상태에서, `.claude/settings.local.json`만 둔 linked worktree의 `claude -p` init event에는 `design` plugin과 `design:*` skill 7개가 있었다. 같은 저장소의 main checkout에는 없었다.
