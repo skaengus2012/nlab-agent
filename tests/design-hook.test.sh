@@ -283,5 +283,30 @@ setup_hook --design-hook "$r"
 check "husky: .husky/post-checkout not named" grep -qF ".husky/post-checkout" "$TMP/out.txt"
 check "husky: committed file not mentioned" grep -qF "committed" "$TMP/out.txt"
 
+# 22. run directly: git variables are not passed on, and the hook cannot fail
+ZERO=0000000000000000000000000000000000000000
+reset_fake
+r="$(new_repo direct)"; add_worktree "$r" d_design; wt="$r/../d_design"
+(cd "$wt" && GIT_DIR="$(git rev-parse --git-dir)" GIT_WORK_TREE="$wt" "$HOOK" $ZERO) >/dev/null 2>&1
+check "direct: claude inherited GIT_DIR" grep -qF "plugin list --json | GIT_DIR=unset" "$FAKE_LOG"
+printf '[]\n' > "$FAKE_PLUGINS"
+(cd "$wt" && "$HOOK" $ZERO >&-) 2>/dev/null; rc=$?
+check "direct: failed when output could not be written" test "$rc" = 0
+
+# 23. settings cannot be written (.claude is a committed file): reported, never fatal
+reset_fake
+r="$(hooked_repo blocked)"; echo x > "$r/.claude"; git -C "$r" add .claude; git -C "$r" commit -q -m file
+check "blocked: worktree add failed" add_worktree "$r" b_design
+check "blocked: not reported" grep -qF "could not set up" "$TMP/out.txt"
+(cd "$r/../b_design" && source "$HOOK" && design_hook_main $ZERO) >/dev/null 2>&1; rc=$?
+check "blocked: design_hook_main returned non-zero" test "$rc" = 0
+
+# 24. a committed dangling symlink as the settings file is not written through
+reset_fake
+r="$(hooked_repo dangling)"; mkdir -p "$r/.claude"; ln -s "$TMP/dangling-target" "$r/$SETTINGS"
+git -C "$r" add -f "$SETTINGS"; git -C "$r" commit -q -m link
+check "dangling: worktree add failed" add_worktree "$r" l_design
+check_not "dangling: wrote through the link" test -e "$TMP/dangling-target"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
