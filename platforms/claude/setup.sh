@@ -94,6 +94,7 @@ copy_design_hook() {
     cp "$DESIGN_HOOK" "$common_dir/hooks/$DESIGN_HELPER"
     chmod +x "$common_dir/hooks/$DESIGN_HELPER"
     echo "    h=\"\$(git rev-parse --git-common-dir)/hooks/$DESIGN_HELPER\"; [ ! -x \"\$h\" ] || \"\$h\" \"\$@\""
+    echo "   Setup wrote the hook copy that line calls: $common_dir/hooks/$DESIGN_HELPER"
 }
 
 install_design_hook() {

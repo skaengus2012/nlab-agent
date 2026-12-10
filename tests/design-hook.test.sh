@@ -174,6 +174,7 @@ printf '#!/bin/sh\necho mine\n' > "$h"; cp "$h" "$TMP/mine"
 setup_hook --design-hook "$r"
 check "foreign: exited non-zero" test "$rc" = 0
 check "foreign: hook was changed" cmp -s "$h" "$TMP/mine"
+check "foreign: helper path not shown" grep -qF "calls: $r/.git/hooks/nlab-agent-design-hook" "$TMP/out.txt"
 check "foreign: no manual call line" grep -qxF "    $CALL_LINE" "$TMP/out.txt"
 check_not "foreign: line depends on this checkout" grep -qF "$REPO_ROOT" <(grep -F '"$@"' "$TMP/out.txt")
 rm "$h"; ln -s "$TMP/nowhere" "$h"
