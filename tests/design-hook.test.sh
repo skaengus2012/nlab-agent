@@ -308,5 +308,11 @@ git -C "$r" add -f "$SETTINGS"; git -C "$r" commit -q -m link
 check "dangling: worktree add failed" add_worktree "$r" l_design
 check_not "dangling: wrote through the link" test -e "$TMP/dangling-target"
 
+# 25. the message says where in the hook the line has to go
+reset_fake
+r="$(new_repo where)"; printf '#!/bin/sh\nexit 0\n' > "$r/.git/hooks/post-checkout"
+setup_hook --design-hook "$r"
+check "foreign: position not explained" grep -qF "shell hook, before any exit or exec" "$TMP/out.txt"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

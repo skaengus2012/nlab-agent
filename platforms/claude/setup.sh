@@ -80,15 +80,15 @@ copy_design_hook() {
         echo "⚠️  Hook not installed: this project uses core.hooksPath ($hooks_path)."
         case "${hooks_path%/}" in
             .husky/_ | */.husky/_)
-                echo "   husky regenerates that directory. To enable it, add this line to .husky/post-checkout"
+                echo "   husky regenerates that directory. To enable it, add this line to .husky/post-checkout, before any exit or exec"
                 echo "   (usually a committed file; the line does nothing where the hook was not set up):"
                 ;;
-            *) echo "   To enable it, add this line to the post-checkout hook in that directory:" ;;
+            *) echo "   To enable it, add this line to the post-checkout shell hook there, before any exit or exec:" ;;
         esac
     # a symlink is never ours: this option only copies, and cp would write through the link
     elif [ -L "$target" ] || { [ -e "$target" ] && ! grep -qs '^# nlab-agent:design-hook$' "$target"; }; then
         echo "⚠️  Hook not installed: $target already exists."
-        echo "   To enable it, add this line to that hook:"
+        echo "   To enable it, add this line to that shell hook, before any exit or exec:"
     else
         mkdir -p "$common_dir/hooks"
         cp "$DESIGN_HOOK" "$target"
