@@ -68,6 +68,8 @@ link_project_instructions() {
 DESIGN_HOOK="$PLATFORM_DIR/hooks/post-checkout"
 source "$DESIGN_HOOK"
 
+DESIGN_HELPER="nlab-agent-design-hook"
+
 copy_design_hook() {
     local project="$1" common_dir target hooks_path
     common_dir="$(cd "$project" && cd "$(git rev-parse --git-common-dir)" && pwd)"
@@ -88,7 +90,12 @@ copy_design_hook() {
         echo "✅ Installed the design hook: $target"
         return 0
     fi
-    echo "    \"$DESIGN_HOOK\" \"\$@\""
+    # the line must not point into this checkout, which can move: call a copy kept in the project
+    mkdir -p "$common_dir/hooks"
+    rm -f "$common_dir/hooks/$DESIGN_HELPER"
+    cp "$DESIGN_HOOK" "$common_dir/hooks/$DESIGN_HELPER"
+    chmod +x "$common_dir/hooks/$DESIGN_HELPER"
+    echo "    h=\"\$(git rev-parse --git-common-dir)/hooks/$DESIGN_HELPER\"; [ ! -x \"\$h\" ] || \"\$h\" \"\$@\""
 }
 
 offer_design_plugin() {

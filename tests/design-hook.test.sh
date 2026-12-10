@@ -145,6 +145,8 @@ SETUP="$REPO_ROOT/platforms/claude/setup.sh"
 setup_hook() { bash "$SETUP" "$@" >"$TMP/out.txt" 2>&1 </dev/null; rc=$?; }
 answer() { printf '%s\n' "$1" | bash "$SETUP" --design-hook "$2" >"$TMP/out.txt" 2>&1; rc=$?; }
 
+CALL_LINE='h="$(git rev-parse --git-common-dir)/hooks/nlab-agent-design-hook"; [ ! -x "$h" ] || "$h" "$@"'
+
 # 9. fresh install: copied, executable, works, and a rerun updates our own hook
 reset_fake
 r="$(new_repo fresh)"; h="$r/.git/hooks/post-checkout"
@@ -175,7 +177,8 @@ printf '#!/bin/sh\necho mine\n' > "$h"; cp "$h" "$TMP/mine"
 setup_hook --design-hook "$r"
 check "foreign: exited non-zero" test "$rc" = 0
 check "foreign: hook was changed" cmp -s "$h" "$TMP/mine"
-check "foreign: no manual call line" grep -qF "\"$HOOK\" \"\$@\"" "$TMP/out.txt"
+check "foreign: no manual call line" grep -qxF "    $CALL_LINE" "$TMP/out.txt"
+check_not "foreign: line depends on this checkout" grep -qF "$REPO_ROOT" <(grep -F '"$@"' "$TMP/out.txt")
 rm "$h"; ln -s "$TMP/nowhere" "$h"
 setup_hook --design-hook "$r"
 check "symlink: link was replaced" test "$(readlink "$h")" = "$TMP/nowhere"
@@ -193,7 +196,7 @@ check "hooksPath: exited non-zero" test "$rc" = 0
 check_not "hooksPath: installed in .git/hooks" test -e "$r/.git/hooks/post-checkout"
 check_not "hooksPath: installed in hooksPath" test -e "$r/.husky/post-checkout"
 check "hooksPath: not mentioned" grep -qF "core.hooksPath" "$TMP/out.txt"
-check "hooksPath: no manual call line" grep -qF "\"$HOOK\" \"\$@\"" "$TMP/out.txt"
+check "hooksPath: no manual call line" grep -qxF "    $CALL_LINE" "$TMP/out.txt"
 
 # 13. bad arguments fail
 setup_hook --design-hook
@@ -250,6 +253,18 @@ r="$(new_repo q4)"; PATH="$WITHOUT_CLAUDE" setup_hook --design-hook "$r"
 check "no claude: hook missing" test -x "$r/.git/hooks/post-checkout"
 check_not "no claude: asked" grep -qF "[y/N]" "$TMP/out.txt"
 check "no claude: no commands shown" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
+
+# 19. the printed line works from an existing hook, and is harmless once the helper is gone
+reset_fake
+r="$(new_repo manual)"; h="$r/.git/hooks/post-checkout"
+printf '#!/bin/sh\n' > "$h"; chmod +x "$h"
+setup_hook --design-hook "$r"
+printf '%s\n' "$CALL_LINE" >> "$h"
+add_worktree "$r" l_design
+check "manual line: hook did not run" test -f "$r/../l_design/$SETTINGS"
+rm "$r/.git/hooks/nlab-agent-design-hook"
+check "manual line: worktree add failed without the helper" add_worktree "$r" gone_design
+check "manual line: switch failed without the helper" git -C "$r/../gone_design" switch -q -c again
 
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
