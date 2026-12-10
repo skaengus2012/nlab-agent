@@ -41,7 +41,7 @@
 | FR-8 | 설치 옵션은 기존 `post-checkout` hook을 덮어쓰지 않는다. 건너뛰고, 직접 추가할 호출 방법을 안내한다. 이 옵션이 설치한 hook(표식 주석으로 식별)만 재실행 시 갱신한다. | Body; 권장안 승인 (2026-12-11) |
 | FR-9 | `README.md`에 해당 옵션을 문서화한다. | Body |
 | FR-10 | 사용자나 다른 LLM이 setup할 때 잘 사용할 수 있도록 설명을 충실히 작성한다. 위치는 `README.md`(용도, 설치 명령, 이름 조건, 기기·프로젝트별 설치, 기존 worktree 미적용, plugin 미설치 시 절차, 제거 방법), `setup.sh --help`(옵션, 경로 인자, 예시), `AGENTS.md`의 Claude Code 항목(한 줄 안내)이며, hook의 출력에는 무엇이 없고 어떤 명령을 실행할지 적는다. | 대화 중 사용자 요청 (2026-12-11); 권장안 승인 (2026-12-11) |
-| FR-11 | 프로젝트가 `core.hooksPath`를 사용하면 설치하지 않고, 경고와 수동 설치 방법을 출력한다. | 권장안 승인 (2026-12-11) |
+| FR-11 | 프로젝트의 `core.hooksPath`가 기본 hook 디렉터리를 벗어나면 `post-checkout`을 설치하지 않는다. 대신 hook을 기본 hook 디렉터리에 `nlab-agent-design-hook`으로 복사하고, 경고와 그 경로, 직접 추가할 호출 줄을 출력한다. 기본 디렉터리를 가리키는 값이면 평소대로 설치한다. | 권장안 승인 (2026-12-11); PR #42 리뷰 |
 | FR-12 | 설치 옵션은 `--design-hook <PROJECT_PATH>`이며 경로는 필수다. `--all`과 기본 실행에는 포함하지 않는다. | 권장안 승인 (2026-12-11) |
 | FR-14 | plugin 설치 여부는 `claude plugin list --json`에 `design@knowledge-work-plugins`의 `user` scope 항목이 있는지로 판별한다. | 권장안 승인 (2026-12-11) |
 | FR-15 | `claude` CLI가 없거나 확인에 실패해도 hook은 성공(exit 0)으로 끝난다. | 권장안 승인 (2026-12-11) |
@@ -60,7 +60,7 @@
 - [ ] `setup.sh`의 새 옵션으로 hook이 설치되며, 기존 `post-checkout` hook은 보존된다. 재실행하면 이 옵션이 설치한 hook만 갱신된다 (FR-7, FR-8, FR-12).
 - [ ] `README.md`에 옵션이 설명되어 있다 (FR-9).
 - [ ] 사용자나 LLM이 설명만 보고 올바른 명령으로 setup할 수 있다 (FR-10).
-- [ ] `core.hooksPath`를 쓰는 프로젝트에는 아무것도 설치되지 않고 안내가 출력된다 (FR-11).
+- [ ] `core.hooksPath`가 기본 hook 디렉터리를 벗어난 프로젝트에는 `post-checkout`이 설치되지 않고, helper 복사본의 경로와 호출 줄이 안내된다. 기본 디렉터리를 가리키면 설치된다 (FR-11).
 - [ ] 기본 실행과 `--all`은 hook을 설치하지 않는다 (FR-12).
 - [ ] `claude` CLI가 없어도 `git worktree add`가 성공한다 (FR-15).
 - [ ] `README.md`, `setup.sh --help`, `AGENTS.md`에 FR-10의 설명이 있다 (FR-10).
