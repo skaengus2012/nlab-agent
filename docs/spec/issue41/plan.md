@@ -12,7 +12,7 @@
 `requirements.md`의 FR-1~FR-15, NFR-1을 따른다. 핵심은 다음과 같다.
 - 새 `_design` worktree에만 설정 파일을 만들고, 기존 파일과 대상 프로젝트의 커밋 파일은 바꾸지 않는다 (FR-2~FR-5).
 - 기존 `post-checkout`과 `core.hooksPath`는 건드리지 않는다 (FR-8, FR-11).
-- plugin이 없으면 `setup.sh`는 설치 여부를 묻고, hook은 명령어만 출력한다 (FR-6, FR-13, FR-14).
+- plugin이 없으면 hook이 설치 명령어를 출력한다 (FR-6, FR-14).
 - hook은 어떤 경우에도 `git worktree add`를 실패시키지 않는다 (FR-15).
 
 ## Architecture/Design
@@ -42,10 +42,8 @@
 ### 설계 결정
 - **설치는 symlink가 아닌 복사**: nlab-agent의 위치가 바뀌거나 worktree가 지워져도 hook이 동작한다. 갱신은 `--design-hook` 재실행으로 한다.
 - **식별 표식**: hook 두 번째 줄의 `# nlab-agent:design-hook` 주석으로, 이 옵션이 설치한 파일인지 판별한다.
-- **로직 공유**: plugin ID, 설치 판별, 설치 명령어는 hook 파일에 한 번만 정의한다. hook은 직접 실행될 때만 본 동작을 하고, `setup.sh`는 `source`해서 함수만 쓴다.
-- **hook 환경 변수**: `claude`를 실행하기 전에 `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`을 unset한다.
-- **질문 입력**: `read`가 EOF를 만나면 "N"으로 처리해, 입력이 없는 환경에서 설치가 진행되지 않게 한다.
-- **설치 실패**: marketplace 추가, 설치, 비활성화가 실패해도 경고만 하고 hook 설치는 유지한다.
+- **로직 위치**: plugin ID, 설치 판별, 설치 명령어는 hook 파일에만 있고 `setup.sh`는 hook을 복사만 한다.
+- **hook 환경 변수**: `git worktree add`는 `GIT_DIR` 등을 hook에 넘기지 않으므로 따로 unset하지 않는다.
 
 ## Tasks
 1. ~~설정 파일만으로 plugin이 켜지는지 검증한다.~~ (Dropped: 계획 작성 중 완료. Verification의 사전 검증 참고)
@@ -57,11 +55,9 @@
    - **Verify**: 새 시나리오가 실패한다.
 5. `setup.sh`에 `--design-hook` 옵션을 추가한다. 건너뛸 때는 `"<nlab-agent>/platforms/claude/hooks/post-checkout" "$@"` 호출 줄을 안내한다.
    - **Verify**: `bash tests/design-hook.test.sh`가 통과한다.
-6. 설치 확인 질문 테스트를 추가하고 구현한다: `y`, `N`, EOF, 이미 설치됨, 설치 실패.
-   - **Verify**: 가짜 `claude`에 기록된 호출이 기대와 같다.
-7. `setup.sh --help`, `README.md`, `AGENTS.md`에 설명을 작성한다 (FR-9, FR-10). `README.md`의 제거 방법은 설치된 `post-checkout` 파일 삭제이다. `AGENTS.md`에는 한 줄만 추가한다.
+6. `setup.sh --help`, `README.md`, `AGENTS.md`에 설명을 작성한다 (FR-9, FR-10). `README.md`의 제거 방법은 설치된 `post-checkout` 파일 삭제이다. `AGENTS.md`에는 한 줄만 추가한다.
    - **Verify**: `./platforms/claude/setup.sh --help`와 `grep -n design-hook README.md AGENTS.md`로 FR-10의 항목을 대조한다.
-8. 실제 `claude`로 end-to-end 확인한다: 임시 저장소에 설치하고 `_design` worktree를 만든 뒤 로드된 plugin을 확인한다.
+7. 실제 `claude`로 end-to-end 확인한다: 임시 저장소에 설치하고 `_design` worktree를 만든 뒤 로드된 plugin을 확인한다.
    - **Verify**: `claude -p`의 init event에 `design:*` skill이 있고, `git status`는 깨끗하다.
 
 ## Verification
@@ -88,3 +84,4 @@ user scope에서 `design` plugin이 비활성화된 상태에서, `.claude/setti
 | 2026-12-11 | 최초 작성. 활성화 전제를 검증해 Task 1 제외 | requirements.md, 사전 검증 |
 | 2026-12-11 | Task 2~8 구현과 검증 결과 기록, symlink 처리 추가 | 구현 |
 | 2026-12-11 | PR #42 리뷰 12건 반영. 호출 줄은 원본이 아닌 대상 저장소의 helper 복사본을 사용. `bash tests/design-hook.test.sh` 104개 통과 | PR #42 리뷰 |
+| 2026-12-11 | 설치 질문, husky 분기, 불필요한 검사 제거. `bash tests/design-hook.test.sh` 74개 통과 | 사용자 결정 (Opus 검토) |

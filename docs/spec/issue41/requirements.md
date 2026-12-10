@@ -43,7 +43,6 @@
 | FR-10 | 사용자나 다른 LLM이 setup할 때 잘 사용할 수 있도록 설명을 충실히 작성한다. 위치는 `README.md`(용도, 설치 명령, 이름 조건, 기기·프로젝트별 설치, 기존 worktree 미적용, plugin 미설치 시 절차, 제거 방법), `setup.sh --help`(옵션, 경로 인자, 예시), `AGENTS.md`의 Claude Code 항목(한 줄 안내)이며, hook의 출력에는 무엇이 없고 어떤 명령을 실행할지 적는다. | 대화 중 사용자 요청 (2026-12-11); 권장안 승인 (2026-12-11) |
 | FR-11 | 프로젝트가 `core.hooksPath`를 사용하면 설치하지 않고, 경고와 수동 설치 방법을 출력한다. | 권장안 승인 (2026-12-11) |
 | FR-12 | 설치 옵션은 `--design-hook <PROJECT_PATH>`이며 경로는 필수다. `--all`과 기본 실행에는 포함하지 않는다. | 권장안 승인 (2026-12-11) |
-| FR-13 | `--design-hook` 실행 시 plugin이 없으면 지금 설치할지 [y/N]로 묻고, 동의하면 marketplace 추가, user scope 설치와 비활성화를 실행한다. hook은 묻지 않는다. | 권장안 승인 (2026-12-11) |
 | FR-14 | plugin 설치 여부는 `claude plugin list --json`에 `design@knowledge-work-plugins`의 `user` scope 항목이 있는지로 판별한다. | 권장안 승인 (2026-12-11) |
 | FR-15 | `claude` CLI가 없거나 확인에 실패해도 hook은 성공(exit 0)으로 끝난다. | 권장안 승인 (2026-12-11) |
 
@@ -63,7 +62,6 @@
 - [ ] 사용자나 LLM이 설명만 보고 올바른 명령으로 setup할 수 있다 (FR-10).
 - [ ] `core.hooksPath`를 쓰는 프로젝트에는 아무것도 설치되지 않고 안내가 출력된다 (FR-11).
 - [ ] 기본 실행과 `--all`은 hook을 설치하지 않는다 (FR-12).
-- [ ] plugin이 없을 때 `--design-hook`은 설치 여부를 묻고, 거절하면 설치하지 않는다 (FR-13).
 - [ ] `claude` CLI가 없어도 `git worktree add`가 성공한다 (FR-15).
 - [ ] `README.md`, `setup.sh --help`, `AGENTS.md`에 FR-10의 설명이 있다 (FR-10).
 - [ ] `antigravity`, `codex` 설정의 동작은 바뀌지 않는다 (NFR-1).
@@ -91,3 +89,4 @@ comment와 상위 issue가 없으므로 요구사항은 issue 본문에서 가�
 | 2026-12-11 | 권장안 승인: FR-6, FR-8, FR-10 구체화, FR-11~FR-15와 인수 조건 추가, 기존 Open Question 5개 해결, 검증 항목 1개 추가 | 대화 중 사용자 결정 |
 | 2026-12-11 | Open Question 해결: user scope에서 비활성화한 plugin이 worktree의 설정 파일만으로 켜지는 것을 확인 (Claude Code 2.1.341) | 임시 저장소 검증 |
 | 2026-12-11 | PR #42 리뷰 반영: 수동 호출은 대상 저장소에 복사한 `nlab-agent-design-hook`을 사용 (FR-8, FR-11), `core.hooksPath`는 기본 디렉터리를 벗어날 때만 설치 거부 (FR-11), symlink인 `.claude`와 tracked 설정 파일에는 쓰지 않음 (FR-3, FR-4), ignore할 수 없으면 경고 (FR-5) | PR #42 리뷰 |
+| 2026-12-11 | 과잉 구현 정리: FR-13(setup의 plugin 설치 질문) 철회, husky 전용 안내와 `core.hooksPath` 설정 출처 표시 제거 | 사용자 결정 (Opus 검토) |

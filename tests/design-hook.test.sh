@@ -212,7 +212,7 @@ for flag in --all ""; do
 done
 check "help: no --design-hook" bash -c "bash '$SETUP' --help | grep -qF -- '--design-hook'"
 
-# 19. the printed line works from an existing hook, and is harmless once the helper is gone
+# 15. the printed line works from an existing hook, and is harmless once the helper is gone
 reset_fake
 r="$(new_repo manual)"; h="$r/.git/hooks/post-checkout"
 printf '#!/bin/sh\n' > "$h"; chmod +x "$h"
@@ -224,7 +224,7 @@ rm "$r/.git/hooks/nlab-agent-design-hook"
 check "manual line: worktree add failed without the helper" add_worktree "$r" gone_design
 check "manual line: switch failed without the helper" git -C "$r/../gone_design" switch -q -c again
 
-# 20. a symlinked .claude is never written through
+# 16. a symlinked .claude is never written through
 reset_fake
 r="$(hooked_repo symdir)"; mkdir -p "$TMP/shared"; ln -s "$TMP/shared" "$r/.claude"
 git -C "$r" add .claude; git -C "$r" commit -q -m link
@@ -233,26 +233,26 @@ check_not "symlinked .claude: wrote into the shared directory" test -e "$TMP/sha
 check_not "symlinked .claude: exclude was modified" grep -q 'settings.local.json' "$r/.git/info/exclude"
 check "symlinked .claude: no notice" grep -qF "is a symlink" "$TMP/out.txt"
 
-# 23. settings cannot be written (.claude is a committed file): reported, never fatal
+# 17. settings cannot be written (.claude is a committed file): reported, never fatal
 reset_fake
 r="$(hooked_repo blocked)"; echo x > "$r/.claude"; git -C "$r" add .claude; git -C "$r" commit -q -m file
 check "blocked: worktree add failed" add_worktree "$r" b_design
 check "blocked: not reported" grep -qF "could not set up" "$TMP/out.txt"
 
-# 24. a committed dangling symlink as the settings file is not written through
+# 18. a committed dangling symlink as the settings file is not written through
 reset_fake
 r="$(hooked_repo dangling)"; mkdir -p "$r/.claude"; ln -s "$TMP/dangling-target" "$r/$SETTINGS"
 git -C "$r" add -f "$SETTINGS"; git -C "$r" commit -q -m link
 check "dangling: worktree add failed" add_worktree "$r" l_design
 check_not "dangling: wrote through the link" test -e "$TMP/dangling-target"
 
-# 25. the message says where in the hook the line has to go
+# 19. the message says where in the hook the line has to go
 reset_fake
 r="$(new_repo where)"; printf '#!/bin/sh\nexit 0\n' > "$r/.git/hooks/post-checkout"
 setup_hook --design-hook "$r"
 check "foreign: position not explained" grep -qF "shell hook, before any exit or exec" "$TMP/out.txt"
 
-# 27. core.hooksPath: only a value leading elsewhere blocks the install
+# 20. core.hooksPath: only a value leading elsewhere blocks the install
 reset_fake
 for v in .git/hooks absolute; do
     rm -rf "$TMP/samepath"; r="$(new_repo samepath)"; val="$v"; [ "$v" = absolute ] && val="$r/.git/hooks"
@@ -262,7 +262,7 @@ done
 r="$(new_repo emptypath)"; git -C "$r" config core.hooksPath ""; setup_hook --design-hook "$r"
 check_not "hooksPath empty: reported as installed" grep -qF "Installed the design hook" "$TMP/out.txt"
 
-# 28. a negation rule in .gitignore: warned, and the exclude entry is not repeated
+# 21. a negation rule in .gitignore: warned, and the exclude entry is not repeated
 reset_fake
 r="$(hooked_repo negate)"; printf '!.claude/settings*.json\n' > "$r/.gitignore"
 git -C "$r" add .gitignore; git -C "$r" commit -q -m negate
@@ -271,7 +271,7 @@ check "negation: no warning" grep -qF "does not ignore" "$TMP/out.txt"
 add_worktree "$r" b_design
 check "negation: entry is duplicated" test "$(grep -c 'settings.local.json' "$r/.git/info/exclude")" = 1
 
-# 29. sparse checkout: a committed settings file outside the cone is not recreated
+# 22. sparse checkout: a committed settings file outside the cone is not recreated
 reset_fake
 r="$(hooked_repo sparse)"; mkdir -p "$r/.claude" "$r/src"; echo '{"mine":1}' > "$r/$SETTINGS"; echo x > "$r/src/f"
 git -C "$r" add -f "$SETTINGS" src; git -C "$r" commit -q -m sparse; git -C "$r" sparse-checkout set src
