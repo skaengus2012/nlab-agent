@@ -69,26 +69,15 @@ DESIGN_HOOK="$PLATFORM_DIR/hooks/post-checkout"
 DESIGN_HELPER="nlab-agent-design-hook"
 
 copy_design_hook() {
-    local project="$1" common_dir target hooks_path origin top redirected=""
+    local project="$1" common_dir target top
     common_dir="$(cd "$project" && cd "$(git rev-parse --git-common-dir)" && pwd)"
     target="$common_dir/hooks/post-checkout"
     mkdir -p "$common_dir/hooks"
-    # core.hooksPath matters only when it leads away from the default directory
-    if hooks_path="$(git -C "$project" config --get core.hooksPath)"; then
-        top="$(git -C "$project" rev-parse --show-toplevel 2>/dev/null || echo "$project")"
-        (cd "$top" && [ "$(git rev-parse --git-path hooks)" -ef "$common_dir/hooks" ]) || redirected=1
-        origin="$(git -C "$project" config --show-origin --get core.hooksPath | cut -f1)"
-    fi
+    top="$(git -C "$project" rev-parse --show-toplevel 2>/dev/null || echo "$project")"
 
-    if [ -n "$redirected" ] && [ -z "$hooks_path" ]; then
-        echo "⚠️  Hook not installed: core.hooksPath is set to an empty value ($origin), so git runs no hooks."
-        echo "   Remove that setting and run this again."
-        return 0
-    elif [ -n "$redirected" ]; then
-        echo "⚠️  Hook not installed: core.hooksPath is $hooks_path (set in $origin)."
-        case "$(git -C "$project" config --show-scope --get core.hooksPath 2>/dev/null)" in
-            global* | system*) echo "   That setting is not specific to this project: hooks there run in every repository using it." ;;
-        esac
+    # core.hooksPath matters only when it leads away from the default directory
+    if ! (cd "$top" && [ "$(git rev-parse --git-path hooks)" -ef "$common_dir/hooks" ]); then
+        echo "⚠️  Hook not installed: this project uses core.hooksPath ($(git -C "$project" config --get core.hooksPath))."
         echo "   To enable it, add this line to the post-checkout shell hook you maintain for this project, before any exit or exec:"
     # a symlink is never ours: this option only copies, and cp would write through the link
     elif [ -L "$target" ] || { [ -e "$target" ] && ! grep -qs '^# nlab-agent:design-hook$' "$target"; }; then

@@ -272,11 +272,6 @@ for v in .git/hooks absolute; do
 done
 r="$(new_repo emptypath)"; git -C "$r" config core.hooksPath ""; setup_hook --design-hook "$r"
 check_not "hooksPath empty: reported as installed" grep -qF "Installed the design hook" "$TMP/out.txt"
-check "hooksPath empty: not explained" grep -qF "empty value" "$TMP/out.txt"
-r="$(new_repo globalpath)"; git config --global core.hooksPath "$TMP/global-hooks"; setup_hook --design-hook "$r"
-git config --global --unset core.hooksPath
-check "hooksPath global: origin not shown" grep -qF "$GIT_CONFIG_GLOBAL" "$TMP/out.txt"
-check "hooksPath global: scope not explained" grep -qF "every repository" "$TMP/out.txt"
 
 # 28. a negation rule in .gitignore: warned, and the exclude entry is not repeated
 reset_fake
