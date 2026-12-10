@@ -45,28 +45,17 @@ Skills under `platforms/claude/skills/` are Claude-only (e.g. `enter-worktree-on
 
 #### Design plugin in `_design` worktrees (optional)
 
-Use this when some git worktrees of a project are only for design work. After a one-time setup, every new worktree whose directory name **ends with `_design`** has the `design@knowledge-work-plugins` plugin enabled from the start.
+Every new git worktree whose directory name **ends with `_design`** gets the `design@knowledge-work-plugins` plugin enabled.
 
 ```bash
-# once per project, on each machine
-./platforms/claude/setup.sh --design-hook /path/to/project
-
-# then, in that project (agents: name the worktree directory accordingly)
-git worktree add ../my-feature_design -b my-feature
+./platforms/claude/setup.sh --design-hook /path/to/project   # once per project, on each machine
+git worktree add ../my-feature_design -b my-feature          # in that project
 ```
 
-- **What is installed**: a copy of `platforms/claude/hooks/post-checkout` in the project's git hooks. Run the command again to update it. It is not part of `--all` or the default setup.
-- **What the hook does**: writes `.claude/settings.local.json` in the new worktree and, unless git already ignores it, adds it to `.git/info/exclude` (it warns if a `.gitignore` negation rule overrides that). An existing settings file is left as is, and nothing is written when `.claude` is a symlink. No committed file changes.
-- **Name rule**: only the directory name counts, not the branch. `feature_design` works; `feature_design_v2` and `feature-design` do not.
-- **Not covered**: worktrees that already exist, new clones, and `git worktree add --no-checkout`.
-- **Plugin not installed**: the hook prints the commands to install it and keep it disabled at user scope:
-  ```bash
-  claude plugin marketplace add anthropics/knowledge-work-plugins
-  claude plugin install design@knowledge-work-plugins --scope user
-  claude plugin disable design@knowledge-work-plugins --scope user
-  ```
-- **Existing hooks**: a `post-checkout` hook of your own, or a `core.hooksPath` that leads elsewhere, is left untouched. Setup copies the hook to `.git/hooks/nlab-agent-design-hook` instead and prints a line that calls it, for you to add to your hook. The line does nothing when that file is absent.
-- **Remove**: delete the `post-checkout` file that setup installed in the project's `.git/hooks/`. If you added the line to a hook of your own, remove only that line, then delete `.git/hooks/nlab-agent-design-hook`. Settings files already written stay in their worktrees.
+- The hook writes `.claude/settings.local.json` in the new worktree and keeps it out of git. Existing worktrees, new clones and `--no-checkout` are not covered.
+- If the plugin is not installed, the hook prints the commands to install it.
+- If you already have a `post-checkout` hook or use `core.hooksPath`, setup prints a line to add to your hook instead.
+- Run setup again to update. To remove, delete `.git/hooks/post-checkout` if setup installed it. If you added the line to your own hook, remove that line and `.git/hooks/nlab-agent-design-hook`.
 
 ### 💻 OpenAI Codex
 
