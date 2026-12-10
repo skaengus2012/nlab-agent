@@ -82,8 +82,6 @@ design_hook_main() {
         return 0
     fi
 
-    # git exports these to hooks; claude must not inherit them
-    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     design_plugin_state
     case $? in
         1) echo "nlab-agent: $DESIGN_PLUGIN is not installed on this machine. To install it:" ;;

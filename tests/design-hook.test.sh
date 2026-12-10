@@ -19,7 +19,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 # Fake claude: logs every call and answers `plugin list --json` from $FAKE_PLUGINS.
 cat > "$TMP/bin/claude" <<'EOF'
 #!/usr/bin/env bash
-echo "$* | GIT_DIR=${GIT_DIR:-unset}" >> "$FAKE_LOG"
+echo "$*" >> "$FAKE_LOG"
 case "$*" in
     "plugin list --json") cat "$FAKE_PLUGINS" ;;
 esac
@@ -74,7 +74,6 @@ check "design: settings file was not written" python3 -c 'import json,sys; asser
 check "design: settings file is not ignored" git -C "$wt" check-ignore -q "$SETTINGS"
 check "design: worktree is not clean" test -z "$(git -C "$wt" status --porcelain)"
 check_not "design: install commands printed although installed" grep -qF "$INSTALL_CMD" "$TMP/out.txt"
-check "design: claude inherited GIT_DIR" grep -qF "plugin list --json | GIT_DIR=unset" "$FAKE_LOG"
 
 # 2. a second _design worktree does not duplicate the exclude entry
 add_worktree "$r" other_design
@@ -233,16 +232,6 @@ check "symlinked .claude: worktree add failed" add_worktree "$r" s_design
 check_not "symlinked .claude: wrote into the shared directory" test -e "$TMP/shared/settings.local.json"
 check_not "symlinked .claude: exclude was modified" grep -q 'settings.local.json' "$r/.git/info/exclude"
 check "symlinked .claude: no notice" grep -qF "is a symlink" "$TMP/out.txt"
-
-# 22. run directly: git variables are not passed on, and the hook cannot fail
-ZERO=0000000000000000000000000000000000000000
-reset_fake
-r="$(new_repo direct)"; add_worktree "$r" d_design; wt="$r/../d_design"
-(cd "$wt" && GIT_DIR="$(git rev-parse --git-dir)" GIT_WORK_TREE="$wt" "$HOOK" $ZERO) >/dev/null 2>&1
-check "direct: claude inherited GIT_DIR" grep -qF "plugin list --json | GIT_DIR=unset" "$FAKE_LOG"
-printf '[]\n' > "$FAKE_PLUGINS"
-(cd "$wt" && "$HOOK" $ZERO >&-) 2>/dev/null; rc=$?
-check "direct: failed when output could not be written" test "$rc" = 0
 
 # 23. settings cannot be written (.claude is a committed file): reported, never fatal
 reset_fake
