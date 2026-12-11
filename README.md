@@ -43,6 +43,20 @@ Links skills globally (`~/.claude/skills/`), applies the permission rules of `PE
 
 Skills under `platforms/claude/skills/` are Claude-only (e.g. `enter-worktree-on-claude-desktop`, which needs the Claude desktop app). They are linked only by this setup; other AI agents do not use them.
 
+#### Design plugin in `_design` worktrees (optional)
+
+Every new git worktree whose directory name **ends with `_design`** gets the `design@knowledge-work-plugins` plugin enabled.
+
+```bash
+./platforms/claude/setup.sh --design-hook /path/to/project   # once per project, on each machine
+git worktree add ../my-feature_design -b my-feature          # in that project
+```
+
+- The hook writes `.claude/settings.local.json` in the new worktree and keeps it out of git. Existing worktrees, new clones and `--no-checkout` are not covered.
+- Keep the plugin disabled at user scope, or every project gets it: `claude plugin disable design@knowledge-work-plugins --scope user`. If the plugin is not installed, the hook prints the commands to install it.
+- If you already have a `post-checkout` hook or use `core.hooksPath`, setup prints a line to add to your hook instead.
+- Run setup again to update. To remove, delete `.git/hooks/post-checkout` if setup installed it. If you added the line to your own hook, remove that line and `.git/hooks/nlab-agent-design-hook`.
+
 ### 💻 OpenAI Codex
 
 Links skills globally (`~/.codex/skills/`), writes the permission rules of `PERMISSIONS.md` to `~/.codex/rules/nlab-agent.rules`, and creates `CODEX.md` in the target project:

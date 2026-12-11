@@ -53,6 +53,7 @@ nlab-agent supports multiple AI agent environments. Use the setup scripts in `pl
 - **Setup**: `./platforms/claude/setup.sh`
 - **Focus**: Project-level protocol recognition via `CLAUDE.md`.
 - **Claude-only skills**: `platforms/claude/skills/` holds skills that need Claude-specific tools (e.g. `enter-worktree-on-claude-desktop`). Only this setup links them; other AI agents do not use them.
+- **Design worktrees**: `./platforms/claude/setup.sh --design-hook <PROJECT_PATH>` enables the design plugin in new `*_design` worktrees. See `README.md`.
 
 ### 💻 OpenAI Codex
 - **Setup**: `./platforms/codex/setup.sh`
