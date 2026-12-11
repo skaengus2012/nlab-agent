@@ -282,5 +282,11 @@ add_worktree "$r" s_design
 check_not "sparse: settings file was written" test -e "$r/../s_design/$SETTINGS"
 check "sparse: worktree is not clean" test -z "$(git -C "$r/../s_design" status --porcelain)"
 
+# 23. the hook exits 0 even when its own output cannot be written
+reset_fake
+r="$(new_repo closed)"; add_worktree "$r" c_design; printf '[]\n' > "$FAKE_PLUGINS"
+(cd "$r/../c_design" && "$HOOK" 0000000000000000000000000000000000000000 >&-) 2>/dev/null; rc=$?
+check "closed stdout: hook exited non-zero" test "$rc" = 0
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
