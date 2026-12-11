@@ -53,28 +53,27 @@
    - **Verify**: `bash tests/design-hook.test.sh`의 hook 시나리오가 모두 통과한다.
 4. 설치 시나리오 테스트를 추가한다: 신규 설치, 재실행 갱신, 기존 hook 보존, `core.hooksPath`, 경로 누락, git 저장소가 아닌 경로, worktree 경로 지정, `--all`과 기본 실행에서 미설치.
    - **Verify**: 새 시나리오가 실패한다.
-5. `setup.sh`에 `--design-hook` 옵션을 추가한다. 건너뛸 때는 `"<nlab-agent>/platforms/claude/hooks/post-checkout" "$@"` 호출 줄을 안내한다.
+5. `setup.sh`에 `--design-hook` 옵션을 추가한다. 건너뛸 때는 hook을 대상 저장소의 `nlab-agent-design-hook`으로 복사하고, 그 경로와 `git rev-parse --git-common-dir`로 찾아 호출하는 줄을 안내한다.
    - **Verify**: `bash tests/design-hook.test.sh`가 통과한다.
-6. `setup.sh --help`, `README.md`, `AGENTS.md`에 설명을 작성한다 (FR-9, FR-10). `README.md`의 제거 방법은 설치된 `post-checkout` 파일 삭제이다. `AGENTS.md`에는 한 줄만 추가한다.
+6. `setup.sh --help`, `README.md`, `AGENTS.md`에 설명을 작성한다 (FR-9, FR-10). `README.md`의 제거 방법은 setup이 설치한 `post-checkout` 삭제이며, 직접 줄을 추가한 경우에는 그 줄과 helper 삭제이다. `AGENTS.md`에는 한 줄만 추가한다.
    - **Verify**: `./platforms/claude/setup.sh --help`와 `grep -n design-hook README.md AGENTS.md`로 FR-10의 항목을 대조한다.
 7. 실제 `claude`로 end-to-end 확인한다: 임시 저장소에 설치하고 `_design` worktree를 만든 뒤 로드된 plugin을 확인한다.
    - **Verify**: `claude -p`의 init event에 `design:*` skill이 있고, `git status`는 깨끗하다.
 
 ## Verification
 - 자동: `bash tests/design-hook.test.sh`, `bash tests/permissions-apply.test.sh`. 테스트는 임시 `HOME`을 사용해 실제 설정을 바꾸지 않는다.
-- 수동: Task 8. 실제 프로젝트 설치는 사용자가 요청할 때 실행한다.
+- 수동: Task 7. 실제 프로젝트 설치는 사용자가 요청할 때 실행한다.
 - 리뷰: 완료 후 `requesting-code-review`.
-- 실행하지 않는 것: 실제 plugin의 설치와 삭제.
 
 ### 사전 검증 (2026-12-11, Claude Code 2.1.341, macOS, 임시 저장소)
 user scope에서 `design` plugin이 비활성화된 상태에서, `.claude/settings.local.json`만 둔 linked worktree의 `claude -p` init event에는 `design` plugin과 `design:*` skill 7개가 있었다. 같은 저장소의 main checkout에는 없었다.
 
 ### 구현 결과 (2026-12-11, git 2.54.0, Claude Code 2.1.341, macOS)
-- `bash tests/design-hook.test.sh`: 74개 통과. `bash tests/permissions-apply.test.sh`: 39개 통과 (codex CLI가 없어 execpolicy 검사는 건너뜀).
-- Task 4, 6의 설치 테스트는 구현과 함께 추가했다. 이후 원래 `setup.sh`를 둔 사본에서 실행해 25개가 실패하는 것을 확인했다.
-- Task 8: 임시 저장소에서 `--design-hook` 설치 후 만든 `feat_design` worktree의 `claude -p` init event에 `design:*` skill 7개가 있었고, `git status`는 깨끗했다.
+- `bash tests/design-hook.test.sh`: 77개 통과. `bash tests/permissions-apply.test.sh`: 39개 통과 (codex CLI가 없어 execpolicy 검사는 건너뜀).
+- Task 4의 설치 테스트는 구현과 함께 추가했다. 이후 원래 `setup.sh`를 둔 사본에서 실행해 25개가 실패하는 것을 확인했다.
+- Task 7: 임시 저장소에서 `--design-hook` 설치 후 만든 `feat_design` worktree의 `claude -p` init event에 `design:*` skill 7개가 있었고, `git status`는 깨끗했다.
 - 추가 수정: `post-checkout`이 symlink이면 항상 남의 hook으로 본다 (원본을 가리키는 symlink에서 `cp`가 실패).
-- 미실행: 실제 plugin 설치 흐름, `requesting-code-review`, 실제 프로젝트 설치.
+- 미실행: 실제 프로젝트 설치.
 
 ---
 
@@ -85,3 +84,4 @@ user scope에서 `design` plugin이 비활성화된 상태에서, `.claude/setti
 | 2026-12-11 | Task 2~8 구현과 검증 결과 기록, symlink 처리 추가 | 구현 |
 | 2026-12-11 | PR #42 리뷰 12건 반영. 호출 줄은 원본이 아닌 대상 저장소의 helper 복사본을 사용. `bash tests/design-hook.test.sh` 104개 통과 | PR #42 리뷰 |
 | 2026-12-11 | 설치 질문, husky 분기, 불필요한 검사 제거. `bash tests/design-hook.test.sh` 74개 통과 | 사용자 결정 (Opus 검토) |
+| 2026-12-11 | PR #42 re-review 반영: Task 5, 6과 검증 항목을 현재 동작에 맞게 수정, 테스트 보강. `bash tests/design-hook.test.sh` 77개 통과 | PR #42 리뷰 |
