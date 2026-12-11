@@ -53,7 +53,7 @@ git worktree add ../my-feature_design -b my-feature          # in that project
 ```
 
 - The hook writes `.claude/settings.local.json` in the new worktree and keeps it out of git. Existing worktrees, new clones and `--no-checkout` are not covered.
-- If the plugin is not installed, the hook prints the commands to install it.
+- Keep the plugin disabled at user scope, or every project gets it: `claude plugin disable design@knowledge-work-plugins --scope user`. If the plugin is not installed, the hook prints the commands to install it.
 - If you already have a `post-checkout` hook or use `core.hooksPath`, setup prints a line to add to your hook instead.
 - Run setup again to update. To remove, delete `.git/hooks/post-checkout` if setup installed it. If you added the line to your own hook, remove that line and `.git/hooks/nlab-agent-design-hook`.
 
