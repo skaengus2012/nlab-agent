@@ -261,7 +261,9 @@ for v in .git/hooks absolute; do
     check "hooksPath $v: not installed" test -x "$r/.git/hooks/post-checkout"
 done
 r="$(new_repo emptypath)"; git -C "$r" config core.hooksPath ""; setup_hook --design-hook "$r"
-check_not "hooksPath empty: reported as installed" grep -qF "Installed the design hook" "$TMP/out.txt"
+check "hooksPath empty: exited non-zero" test "$rc" = 0
+check "hooksPath empty: no manual call line" grep -qxF "    $CALL_LINE" "$TMP/out.txt"
+check_not "hooksPath empty: installed post-checkout" test -e "$r/.git/hooks/post-checkout"
 
 # 21. a negation rule in .gitignore: warned, and the exclude entry is not repeated
 reset_fake
