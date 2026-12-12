@@ -18,7 +18,7 @@ show_help() {
     echo "  --project       Link AGENTS.md as CLAUDE.md to a project"
     echo "  --all           Perform both global and project setup (Default)"
     echo "  --design [BIN_DIR]"
-    echo "                  Install the claude-design and claude-design-yolo launchers into BIN_DIR"
+    echo "                  Install the claude-design launcher into BIN_DIR"
     echo "                  (default: \$CLAUDE_DESIGN_BIN_DIR, else ~/.local/bin). They start Claude Code with the"
     echo "                  design plugin enabled for that session only. Not part of --all or the default."
     echo "                  Example: ./setup.sh --design"
@@ -69,7 +69,7 @@ DESIGN_BIN_SRC="$PLATFORM_DIR/bin"
 install_design_launchers() {
     local bin_dir="${1:-${CLAUDE_DESIGN_BIN_DIR:-$HOME/.local/bin}}" name target
     mkdir -p "$bin_dir"
-    for name in claude-design claude-design-yolo; do
+    for name in claude-design; do
         target="$bin_dir/$name"
         # a file setup did not write is never replaced
         if [ -e "$target" ] || [ -L "$target" ]; then

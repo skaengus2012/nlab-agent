@@ -45,7 +45,7 @@ Skills under `platforms/claude/skills/` are Claude-only (e.g. `enter-worktree-on
 
 #### Design plugin launchers (optional)
 
-Installs two launchers that start Claude Code with the `design@knowledge-work-plugins` plugin enabled **for that session only**. Other sessions are not affected and no settings file is written:
+Installs the `claude-design` launcher, which starts Claude Code with the `design@knowledge-work-plugins` plugin enabled **for that session only**. Other sessions are not affected and no settings file is written:
 
 ```bash
 ./platforms/claude/setup.sh --design              # into ~/.local/bin (or $CLAUDE_DESIGN_BIN_DIR)
@@ -53,12 +53,12 @@ Installs two launchers that start Claude Code with the `design@knowledge-work-pl
 ```
 
 - `claude-design`: starts `claude` with the plugin enabled and without the plugin's bundled MCP servers (Slack, Figma, ...). The skills still load. Extra arguments go to `claude`, so `claude-design --resume` works.
-- `claude-design-yolo`: the same, plus `--dangerously-skip-permissions`.
+- For a variant without permission prompts, add your own alias, e.g. `alias claude-design-yolo="claude-design --dangerously-skip-permissions"`.
 - Keep the plugin disabled at user scope, or every session gets it: `claude plugin disable design@knowledge-work-plugins --scope user`. The plugin must be installed first (`claude plugin install design@knowledge-work-plugins`).
 - A session started this way lists skills such as `/design:ux-copy`.
-- The directory must be on your `PATH`; setup warns when it is not. An existing file of the same name that setup did not write is never overwritten. Run setup again to update the launchers.
+- The directory must be on your `PATH`; setup warns when it is not. An existing file of the same name that setup did not write is never overwritten. Run setup again to update the launcher.
 - The Claude desktop app cannot pass these options. There, enable the plugin with `claude plugin enable design@knowledge-work-plugins --scope local` in a folder that is used only for design work.
-- To remove them, delete the two files from the directory.
+- To remove it, delete the file from the directory.
 
 ### 💻 OpenAI Codex
 
