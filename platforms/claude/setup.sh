@@ -68,6 +68,7 @@ DESIGN_BIN_SRC="$PLATFORM_DIR/bin"
 
 install_design_launchers() {
     local bin_dir="${1:-${CLAUDE_DESIGN_BIN_DIR:-$HOME/.local/bin}}" name target
+    [ "$bin_dir" = / ] || bin_dir="${bin_dir%/}"
     mkdir -p "$bin_dir"
     for name in claude-design; do
         target="$bin_dir/$name"

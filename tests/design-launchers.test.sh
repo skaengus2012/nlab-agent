@@ -110,5 +110,9 @@ check "path: no warning for a directory outside PATH" grep -qF "not on your PATH
 out="$(PATH="$BIN6:$PATH" bash "$SETUP" --design "$BIN6" 2>&1)"
 check "path: warned about a directory on PATH" bash -c '! grep -qF "not on your PATH" <<<"$1"' _ "$out"
 
+# 12. a trailing slash, as tab completion adds it, does not cause the warning
+out="$(PATH="$BIN6:$PATH" bash "$SETUP" --design "$BIN6/" 2>&1)"
+check "path: warned about a directory on PATH given with a trailing slash" bash -c '! grep -qF "not on your PATH" <<<"$1"' _ "$out"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
