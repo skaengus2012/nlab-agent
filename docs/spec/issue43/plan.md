@@ -17,4 +17,4 @@ The `_design` worktree hook from #41 enabled the design plugin per folder. It re
 
 ## Out of scope
 - The Claude desktop app cannot pass options; it keeps using a folder-scoped `settings.local.json`.
-- Existing `settings.local.json` files that the old hook wrote are not removed.
+- Setup does not remove hooks that `--design-hook` installed, or the `settings.local.json` files the hook wrote. `README.md` lists the manual steps.

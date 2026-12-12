@@ -60,6 +60,14 @@ Installs the `claude-design` launcher, which starts Claude Code with the `design
 - The Claude desktop app cannot pass these options. There, enable the plugin with `claude plugin enable design@knowledge-work-plugins --scope local` in a folder that is used only for design work.
 - To remove it, delete the file from the directory.
 
+##### Removing the old `_design` worktree hook
+
+This launcher replaces the `--design-hook` option. Updating this repository does not remove what that option installed, so a project that used it still gets the plugin enabled in new `_design` worktrees. In each such project:
+
+1. Find the hooks directory: `echo "$(git rev-parse --git-common-dir)/hooks"`.
+2. If `post-checkout` there contains `# nlab-agent:design-hook`, delete it. If you instead added the line that calls `nlab-agent-design-hook` to your own `post-checkout` hook, remove that line and delete `nlab-agent-design-hook`.
+3. In each `_design` worktree, remove `"design@knowledge-work-plugins": true` from `.claude/settings.local.json` (delete the file if it holds nothing else).
+
 ### 💻 OpenAI Codex
 
 Links skills globally (`~/.codex/skills/`), writes the permission rules of `PERMISSIONS.md` to `~/.codex/rules/nlab-agent.rules`, and creates `CODEX.md` in the target project:
