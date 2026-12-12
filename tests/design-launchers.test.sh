@@ -85,5 +85,30 @@ for mode in default --all; do
     check "$mode run: claude-design was installed" test ! -e "$H3/.local/bin/claude-design"
 done
 
+# 9. a symlink is left alone, even when it leads to a marked file or nowhere
+BIN4="$TMP/bin4"; mkdir -p "$BIN4"
+printf '# nlab-agent:claude-design\necho linked\n' > "$TMP/linked"; cp "$TMP/linked" "$TMP/linked.before"
+ln -s "$TMP/linked" "$BIN4/claude-design"
+bash "$SETUP" --design "$BIN4" >/dev/null 2>&1
+check "symlink: it was replaced" test -L "$BIN4/claude-design"
+check "symlink: its target was changed" cmp -s "$TMP/linked" "$TMP/linked.before"
+BIN5="$TMP/bin5"; mkdir -p "$BIN5"
+ln -s "$TMP/nowhere" "$BIN5/claude-design"
+bash "$SETUP" --design "$BIN5" >/dev/null 2>&1
+check "dangling symlink: it was replaced" test -L "$BIN5/claude-design"
+check "dangling symlink: setup wrote through it" test ! -e "$TMP/nowhere"
+
+# 10. an older launcher that setup installed is updated
+BIN6="$TMP/bin6"; mkdir -p "$BIN6"
+printf '#!/bin/sh\n# nlab-agent:claude-design\necho old\n' > "$BIN6/claude-design"
+bash "$SETUP" --design "$BIN6" >/dev/null 2>&1
+check "update: the old launcher was kept" cmp -s "$BIN6/claude-design" "$REPO_ROOT/platforms/claude/bin/claude-design"
+
+# 11. the PATH warning appears only when the directory is not on PATH
+out="$(bash "$SETUP" --design "$BIN6" 2>&1)"
+check "path: no warning for a directory outside PATH" grep -qF "not on your PATH" <<<"$out"
+out="$(PATH="$BIN6:$PATH" bash "$SETUP" --design "$BIN6" 2>&1)"
+check "path: warned about a directory on PATH" bash -c '! grep -qF "not on your PATH" <<<"$1"' _ "$out"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
