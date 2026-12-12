@@ -43,19 +43,30 @@ Links skills globally (`~/.claude/skills/`), applies the permission rules of `PE
 
 Skills under `platforms/claude/skills/` are Claude-only (e.g. `enter-worktree-on-claude-desktop`, which needs the Claude desktop app). They are linked only by this setup; other AI agents do not use them.
 
-#### Design plugin in `_design` worktrees (optional)
+#### Design plugin launchers (optional)
 
-Every new git worktree whose directory name **ends with `_design`** gets the `design@knowledge-work-plugins` plugin enabled.
+Installs the `claude-design` launcher, which starts Claude Code with the `design@knowledge-work-plugins` plugin enabled **for that session only**. Other sessions are not affected and no settings file is written:
 
 ```bash
-./platforms/claude/setup.sh --design-hook /path/to/project   # once per project, on each machine
-git worktree add ../my-feature_design -b my-feature          # in that project
+./platforms/claude/setup.sh --design              # into ~/.local/bin (or $CLAUDE_DESIGN_BIN_DIR)
+./platforms/claude/setup.sh --design ~/my/bin     # into a directory of your choice
 ```
 
-- The hook writes `.claude/settings.local.json` in the new worktree and keeps it out of git. Existing worktrees, new clones and `--no-checkout` are not covered.
-- Keep the plugin disabled at user scope, or every project gets it: `claude plugin disable design@knowledge-work-plugins --scope user`. If the plugin is not installed, the hook prints the commands to install it.
-- If you already have a `post-checkout` hook or use `core.hooksPath`, setup prints a line to add to your hook instead.
-- Run setup again to update. To remove, delete `.git/hooks/post-checkout` if setup installed it. If you added the line to your own hook, remove that line and `.git/hooks/nlab-agent-design-hook`.
+- `claude-design`: starts `claude` with the plugin enabled and **without any MCP server**: not the plugin's bundled ones (Slack, Figma, ...), and not yours or the project's either. Add the ones you need with `--mcp-config <file>`. The skills still load. Extra arguments go to `claude`, so `claude-design --resume` works.
+- For a variant without permission prompts, add your own alias, e.g. `alias claude-design-yolo="claude-design --dangerously-skip-permissions"`.
+- Keep the plugin disabled at user scope, or every session gets it: `claude plugin disable design@knowledge-work-plugins --scope user`. The plugin must be installed first (`claude plugin install design@knowledge-work-plugins`).
+- A session started this way lists skills such as `/design:ux-copy`.
+- The directory must be on your `PATH`; setup warns when it is not. An existing file of the same name that setup did not write is never overwritten. Run setup again to update the launcher.
+- The Claude desktop app cannot pass these options. There, enable the plugin with `claude plugin enable design@knowledge-work-plugins --scope local` in a folder that is used only for design work.
+- To remove it, delete the file from the directory.
+
+##### Removing the old `_design` worktree hook
+
+This launcher replaces the `--design-hook` option. Updating this repository does not remove what that option installed, so a project that used it still gets the plugin enabled in new `_design` worktrees. In each such project:
+
+1. Find the hooks directory: `echo "$(git rev-parse --git-common-dir)/hooks"`.
+2. If `post-checkout` there contains `# nlab-agent:design-hook`, delete it. If you instead added the line that calls `nlab-agent-design-hook` to your own `post-checkout` hook, remove that line and delete `nlab-agent-design-hook`.
+3. In each `_design` worktree, remove `"design@knowledge-work-plugins": true` from `.claude/settings.local.json` (delete the file if it holds nothing else).
 
 ### 💻 OpenAI Codex
 

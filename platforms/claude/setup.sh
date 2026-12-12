@@ -17,11 +17,11 @@ show_help() {
     echo "  --global        Link skills globally to Claude Code (~/.claude/skills) and apply PERMISSIONS.md to ~/.claude/settings.json"
     echo "  --project       Link AGENTS.md as CLAUDE.md to a project"
     echo "  --all           Perform both global and project setup (Default)"
-    echo "  --design-hook PROJECT_PATH"
-    echo "                  Install a git post-checkout hook into PROJECT_PATH: every new worktree whose"
-    echo "                  directory name ends with _design gets the design plugin enabled."
-    echo "                  Run once per project on each machine. Not part of --all or the default."
-    echo "                  Example: ./setup.sh --design-hook ~/work/my-app"
+    echo "  --design [BIN_DIR]"
+    echo "                  Install the claude-design launcher into BIN_DIR"
+    echo "                  (default: \$CLAUDE_DESIGN_BIN_DIR, else ~/.local/bin). It starts Claude Code with the"
+    echo "                  design plugin enabled for that session only. Not part of --all or the default."
+    echo "                  Example: ./setup.sh --design"
     echo "  --help          Show this help message"
 }
 
@@ -64,50 +64,29 @@ link_project_instructions() {
     echo "✅ Linked AGENTS.md -> $abs_target_dir/CLAUDE.md"
 }
 
-DESIGN_HOOK="$PLATFORM_DIR/hooks/post-checkout"
+DESIGN_BIN_SRC="$PLATFORM_DIR/bin"
 
-DESIGN_HELPER="nlab-agent-design-hook"
-
-copy_design_hook() {
-    local project="$1" common_dir target top
-    common_dir="$(cd "$project" && cd "$(git rev-parse --git-common-dir)" && pwd)"
-    target="$common_dir/hooks/post-checkout"
-    mkdir -p "$common_dir/hooks"
-    top="$(git -C "$project" rev-parse --show-toplevel 2>/dev/null || echo "$project")"
-
-    # core.hooksPath matters only when it leads away from the default directory
-    if ! (cd "$top" && [ "$(git rev-parse --git-path hooks)" -ef "$common_dir/hooks" ]); then
-        echo "⚠️  Hook not installed: this project uses core.hooksPath ($(git -C "$project" config --get core.hooksPath))."
-        echo "   To enable it, add this line to the post-checkout shell hook you maintain for this project, before any exit or exec:"
-    # a symlink is never ours: this option only copies, and cp would write through the link
-    elif [ -L "$target" ] || { [ -e "$target" ] && ! grep -qs '^# nlab-agent:design-hook$' "$target"; }; then
-        echo "⚠️  Hook not installed: $target already exists."
-        echo "   To enable it, add this line to that shell hook, before any exit or exec:"
-    else
-        cp "$DESIGN_HOOK" "$target"
+install_design_launchers() {
+    local bin_dir="${1:-${CLAUDE_DESIGN_BIN_DIR:-$HOME/.local/bin}}" name target
+    [ "$bin_dir" = / ] || bin_dir="${bin_dir%/}"
+    mkdir -p "$bin_dir"
+    for name in claude-design; do
+        target="$bin_dir/$name"
+        # a file setup did not write is never replaced
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            if [ -L "$target" ] || ! grep -qs '^# nlab-agent:claude-design$' "$target"; then
+                echo "⚠️  Skipped $target: it already exists and was not installed by this setup."
+                continue
+            fi
+        fi
+        cp "$DESIGN_BIN_SRC/$name" "$target"
         chmod +x "$target"
-        echo "✅ Installed the design hook: $target"
-        return 0
-    fi
-    # the line must not point into this checkout, which can move: call a copy kept in the project
-    rm -f "$common_dir/hooks/$DESIGN_HELPER"
-    cp "$DESIGN_HOOK" "$common_dir/hooks/$DESIGN_HELPER"
-    chmod +x "$common_dir/hooks/$DESIGN_HELPER"
-    echo "    h=\"\$(git rev-parse --git-common-dir)/hooks/$DESIGN_HELPER\"; [ ! -x \"\$h\" ] || \"\$h\" \"\$@\""
-    echo "   Setup wrote the hook copy that line calls: $common_dir/hooks/$DESIGN_HELPER"
-}
-
-install_design_hook() {
-    local project="$1"
-    if [ -z "$project" ]; then
-        echo "❌ Error: --design-hook needs a project path (see --help)" >&2
-        exit 1
-    fi
-    if ! git -C "$project" rev-parse --git-dir >/dev/null 2>&1; then
-        echo "❌ Error: not a git repository: $project" >&2
-        exit 1
-    fi
-    copy_design_hook "$project"
+        echo "✅ Installed $target"
+    done
+    case ":$PATH:" in
+        *":$bin_dir:"*) ;;
+        *) echo "⚠️  $bin_dir is not on your PATH. Add it to run claude-design from any directory." ;;
+    esac
 }
 
 # Parse Arguments
@@ -118,8 +97,8 @@ case "$1" in
     --project)
         link_project_instructions "${2:-.}"
         ;;
-    --design-hook)
-        install_design_hook "${2:-}"
+    --design)
+        install_design_launchers "${2:-}"
         exit 0
         ;;
     --help)
@@ -129,6 +108,10 @@ case "$1" in
     --all)
         link_global_skills
         link_project_instructions "${2:-.}"
+        ;;
+    -*)
+        echo "❌ Error: unknown option: $1 (see --help)" >&2
+        exit 1
         ;;
     *)
         link_global_skills
