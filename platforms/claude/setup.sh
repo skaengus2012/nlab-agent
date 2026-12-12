@@ -109,6 +109,10 @@ case "$1" in
         link_global_skills
         link_project_instructions "${2:-.}"
         ;;
+    -*)
+        echo "❌ Error: unknown option: $1 (see --help)" >&2
+        exit 1
+        ;;
     *)
         link_global_skills
         link_project_instructions "${1:-.}"

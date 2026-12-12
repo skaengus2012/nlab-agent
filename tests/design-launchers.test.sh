@@ -114,5 +114,10 @@ check "path: warned about a directory on PATH" bash -c '! grep -qF "not on your 
 out="$(PATH="$BIN6:$PATH" bash "$SETUP" --design "$BIN6/" 2>&1)"
 check "path: warned about a directory on PATH given with a trailing slash" bash -c '! grep -qF "not on your PATH" <<<"$1"' _ "$out"
 
+# 13. an unknown option, such as the removed --design-hook, fails before any setup
+H4="$TMP/home4"; P="$TMP/proj-unknown"; mkdir -p "$H4" "$P"
+check "unknown option: setup succeeded" bash -c '! HOME="$1" bash "$2" --design-hook "$3"' _ "$H4" "$SETUP" "$P"
+check "unknown option: setup wrote into HOME" bash -c '[ -z "$(ls -A "$1")" ]' _ "$H4"
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
