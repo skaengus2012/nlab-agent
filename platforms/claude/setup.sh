@@ -17,6 +17,11 @@ show_help() {
     echo "  --global        Link skills globally to Claude Code (~/.claude/skills) and apply PERMISSIONS.md to ~/.claude/settings.json"
     echo "  --project       Link AGENTS.md as CLAUDE.md to a project"
     echo "  --all           Perform both global and project setup (Default)"
+    echo "  --design [BIN_DIR]"
+    echo "                  Install the claude-design and claude-design-yolo launchers into BIN_DIR"
+    echo "                  (default: \$CLAUDE_DESIGN_BIN_DIR, else ~/.local/bin). They start Claude Code with the"
+    echo "                  design plugin enabled for that session only. Not part of --all or the default."
+    echo "                  Example: ./setup.sh --design"
     echo "  --help          Show this help message"
 }
 
@@ -59,6 +64,30 @@ link_project_instructions() {
     echo "✅ Linked AGENTS.md -> $abs_target_dir/CLAUDE.md"
 }
 
+DESIGN_BIN_SRC="$PLATFORM_DIR/bin"
+
+install_design_launchers() {
+    local bin_dir="${1:-${CLAUDE_DESIGN_BIN_DIR:-$HOME/.local/bin}}" name target
+    mkdir -p "$bin_dir"
+    for name in claude-design claude-design-yolo; do
+        target="$bin_dir/$name"
+        # a file setup did not write is never replaced
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            if [ -L "$target" ] || ! grep -qs '^# nlab-agent:claude-design$' "$target"; then
+                echo "⚠️  Skipped $target: it already exists and was not installed by this setup."
+                continue
+            fi
+        fi
+        cp "$DESIGN_BIN_SRC/$name" "$target"
+        chmod +x "$target"
+        echo "✅ Installed $target"
+    done
+    case ":$PATH:" in
+        *":$bin_dir:"*) ;;
+        *) echo "⚠️  $bin_dir is not on your PATH. Add it to run claude-design from any directory." ;;
+    esac
+}
+
 # Parse Arguments
 case "$1" in
     --global)
@@ -66,6 +95,10 @@ case "$1" in
         ;;
     --project)
         link_project_instructions "${2:-.}"
+        ;;
+    --design)
+        install_design_launchers "${2:-}"
+        exit 0
         ;;
     --help)
         show_help

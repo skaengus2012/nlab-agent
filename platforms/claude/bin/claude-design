@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# nlab-agent:claude-design
+# Starts Claude Code with the design plugin enabled for this run only. Nothing is written to any settings file.
+# --strict-mcp-config skips the MCP servers (Slack, Figma, ...) that the plugin bundles; the skills still load.
+exec claude --strict-mcp-config \
+    --settings '{"enabledPlugins":{"design@knowledge-work-plugins":true}}' \
+    "$@"

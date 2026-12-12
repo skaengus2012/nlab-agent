@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# nlab-agent:claude-design
+# Same as claude-design, plus --dangerously-skip-permissions: no permission prompts. Use it only for work you trust.
+exec claude --dangerously-skip-permissions --strict-mcp-config \
+    --settings '{"enabledPlugins":{"design@knowledge-work-plugins":true}}' \
+    "$@"
