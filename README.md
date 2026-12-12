@@ -52,7 +52,7 @@ Installs the `claude-design` launcher, which starts Claude Code with the `design
 ./platforms/claude/setup.sh --design ~/my/bin     # into a directory of your choice
 ```
 
-- `claude-design`: starts `claude` with the plugin enabled and without the plugin's bundled MCP servers (Slack, Figma, ...). The skills still load. Extra arguments go to `claude`, so `claude-design --resume` works.
+- `claude-design`: starts `claude` with the plugin enabled and **without any MCP server**: not the plugin's bundled ones (Slack, Figma, ...), and not yours or the project's either. Add the ones you need with `--mcp-config <file>`. The skills still load. Extra arguments go to `claude`, so `claude-design --resume` works.
 - For a variant without permission prompts, add your own alias, e.g. `alias claude-design-yolo="claude-design --dangerously-skip-permissions"`.
 - Keep the plugin disabled at user scope, or every session gets it: `claude plugin disable design@knowledge-work-plugins --scope user`. The plugin must be installed first (`claude plugin install design@knowledge-work-plugins`).
 - A session started this way lists skills such as `/design:ux-copy`.

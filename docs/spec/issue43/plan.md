@@ -6,7 +6,7 @@ The `_design` worktree hook from #41 enabled the design plugin per folder. It re
 ## Decisions
 - Revert PR #42 in one commit (hook, setup option, tests, docs, #41 spec).
 - One launcher in `platforms/claude/bin/`: `claude-design`. A variant without permission prompts is left to the user as a shell alias of `claude-design --dangerously-skip-permissions`.
-- It passes `--strict-mcp-config`: the plugin bundles MCP servers (Slack, Figma, ...) that the skills do not need. The skills still load.
+- It passes `--strict-mcp-config`: the plugin bundles MCP servers (Slack, Figma, ...) that the skills do not need. The flag is not limited to the plugin: the session gets no MCP server, the user's and the project's included, and `--mcp-config <file>` adds servers back. The skills still load.
 - `setup.sh --design [BIN_DIR]` copies it, opt-in and outside `--all` and the default. The directory is the argument, else `$CLAUDE_DESIGN_BIN_DIR`, else `~/.local/bin`.
 - Copy, not symlink: the launcher keeps working if this checkout moves. Run setup again to update.
 - A file that does not carry the `# nlab-agent:claude-design` marker is never overwritten; setup warns and skips it.
