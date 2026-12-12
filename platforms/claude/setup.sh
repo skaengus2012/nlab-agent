@@ -19,7 +19,7 @@ show_help() {
     echo "  --all           Perform both global and project setup (Default)"
     echo "  --design [BIN_DIR]"
     echo "                  Install the claude-design launcher into BIN_DIR"
-    echo "                  (default: \$CLAUDE_DESIGN_BIN_DIR, else ~/.local/bin). They start Claude Code with the"
+    echo "                  (default: \$CLAUDE_DESIGN_BIN_DIR, else ~/.local/bin). It starts Claude Code with the"
     echo "                  design plugin enabled for that session only. Not part of --all or the default."
     echo "                  Example: ./setup.sh --design"
     echo "  --help          Show this help message"
