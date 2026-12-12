@@ -76,5 +76,14 @@ check "env: CLAUDE_DESIGN_BIN_DIR was ignored" test -x "$BIN3/claude-design"
 # 7. the option is documented and is not part of the default run
 check "help: --design is not documented" bash -c 'bash "$1" --help | grep -q -- "--design"' _ "$SETUP"
 
+# 8. the default run and --all do not install the launcher
+for mode in default --all; do
+    H3="$TMP/home-$mode"; P="$TMP/proj-$mode"; mkdir -p "$H3" "$P"
+    args=("$P"); [ "$mode" = default ] || args=("$mode" "$P")
+    check "$mode run: setup failed" env HOME="$H3" bash "$SETUP" "${args[@]}"
+    check "$mode run: the project was not set up" test -L "$P/CLAUDE.md"
+    check "$mode run: claude-design was installed" test ! -e "$H3/.local/bin/claude-design"
+done
+
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]
