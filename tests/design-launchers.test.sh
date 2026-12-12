@@ -60,7 +60,7 @@ BIN2="$TMP/bin2"; mkdir -p "$BIN2"
 printf '#!/bin/sh\necho mine\n' > "$BIN2/claude-design"
 out="$(bash "$SETUP" --design "$BIN2" 2>&1)"
 check "foreign file: it was overwritten" grep -q "echo mine" "$BIN2/claude-design"
-check "foreign file: no warning was printed" grep -q "claude-design" <<<"$out"
+check "foreign file: no warning was printed" grep -qF "Skipped $BIN2/claude-design:" <<<"$out"
 
 # 5. without a directory it installs into $HOME/.local/bin, and only there
 H="$TMP/home2"; mkdir -p "$H"
